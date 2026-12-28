@@ -1,0 +1,754 @@
+package com.example.viewmodel
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.AppTab
+import com.example.data.AuthSession
+import com.example.data.ClutchDb
+import com.example.data.EconomyConfig
+import com.example.data.MatchItem
+import com.example.data.NewMatchDraft
+import com.example.data.ReportPreset
+import com.example.data.SessionStore
+import com.example.data.SignUpOutcome
+import com.example.data.SupabaseRepository
+import com.example.data.ToastMessage
+import com.example.data.ToastType
+import com.example.data.UcPack
+import com.example.data.UserProfile
+import com.example.data.buildPrizeBreakup
+import com.example.data.getTodayIST
+import com.example.util.ImageUtils
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+data class ClutchUiState(
+    val isConnecting: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val authBusy: Boolean = false,
+    val session: AuthSession? = null,
+    val db: ClutchDb = ClutchDb(),
+    val activeTab: AppTab = AppTab.HOME,
+    val modeFilter: String = "All",
+    val leaderboardSort: String = "wins",
+    val toast: ToastMessage? = null,
+    // Modals
+    val watchLiveMatch: MatchItem? = null,
+    val prizeModalMatch: MatchItem? = null,
+    val joinModalMatch: MatchItem? = null,
+    val proofModalMatch: MatchItem? = null,
+    val reportModalOpen: Boolean = false,
+    val reportPreset: ReportPreset = ReportPreset(),
+    val adModalOpen: Boolean = false,
+    val adTimer: Int = 0,
+    val proModalOpen: Boolean = false,
+    val referModalOpen: Boolean = false,
+    val notifModalOpen: Boolean = false,
+    val proofUploading: Boolean = false
+) {
+    val currentUser: UserProfile
+        get() = db.users.find { it.id == db.currentUserId } ?: UserProfile(
+            id = session?.userId ?: "guest",
+            ign = "PLAYER"
+        )
+
+    val isSelfBanned: Boolean
+        get() = currentUser.isBanned || (currentUser.playerId.isNotBlank() && db.bannedPlayerIds.contains(currentUser.playerId))
+
+    val hasClaimedToday: Boolean
+        get() = currentUser.lastCheckInDate == getTodayIST()
+
+    val filteredMatches: List<MatchItem>
+        get() = db.matches.filter { modeFilter == "All" || it.mode.equals(modeFilter, ignoreCase = true) }
+
+    val joinedMatches: List<MatchItem>
+        get() = db.matches.filter { it.joinedUserIds.contains(currentUser.id) }
+
+    val pendingReqCount: Int
+        get() = db.rewardRequests.count { it.status == "PENDING" } +
+            db.proRequests.count { it.status == "PENDING" }
+
+    val openReportsCount: Int
+        get() = db.hackerReports.count { it.status == "OPEN" }
+
+    val unreadNotifs: Int
+        get() = db.notifications.count { !it.read }
+
+    val activePrizeModalMatch: MatchItem?
+        get() = prizeModalMatch?.let { modal -> db.matches.find { it.id == modal.id } ?: modal }
+}
+
+class ClutchViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repo = SupabaseRepository()
+    private val sessionStore = SessionStore(application.applicationContext)
+
+    private val _uiState = MutableStateFlow(ClutchUiState())
+    val uiState: StateFlow<ClutchUiState> = _uiState.asStateFlow()
+
+    private var toastJob: Job? = null
+    private var adTimerJob: Job? = null
+    private var syncJob: Job? = null
+
+    init {
+        restoreSession()
+    }
+
+    private fun restoreSession() {
+        viewModelScope.launch {
+            val saved = sessionStore.loadSession()
+            if (saved != null) {
+                val refreshed = repo.refreshSession(saved.refreshToken) ?: saved
+                if (refreshed !== saved) sessionStore.saveSession(refreshed)
+                _uiState.update { it.copy(session = refreshed) }
+                refreshCloudData(refreshed, initial = true)
+                startAutoSync()
+            } else {
+                _uiState.update { it.copy(isConnecting = false) }
+            }
+        }
+    }
+
+    private fun startAutoSync() {
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            while (true) {
+                delay(20_000L)
+                val s = _uiState.value.session ?: break
+                refreshCloudData(s, silent = true)
+            }
+        }
+    }
+
+    fun manualRefresh() {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true) }
+            refreshCloudData(s)
+            _uiState.update { it.copy(isRefreshing = false) }
+        }
+    }
+
+    private suspend fun refreshCloudData(
+        session: AuthSession,
+        initial: Boolean = false,
+        silent: Boolean = false
+    ) {
+        val result = repo.fetchAllData(session)
+        result.onSuccess { db ->
+            _uiState.update { state ->
+                val readIds = state.db.notifications.filter { it.read }.map { it.id }.toSet()
+                val mergedNotifs = db.notifications.map { n ->
+                    if (n.id in readIds) n.copy(read = true) else n
+                }
+                state.copy(
+                    isConnecting = false,
+                    db = db.copy(notifications = mergedNotifs)
+                )
+            }
+        }.onFailure { err ->
+            if (initial) {
+                _uiState.update { it.copy(isConnecting = false) }
+            }
+            if (!silent) {
+                showToast(err.message ?: "Could not sync data.", ToastType.ERROR)
+            }
+        }
+    }
+
+    fun showToast(message: String, type: ToastType = ToastType.SUCCESS) {
+        toastJob?.cancel()
+        val msg = ToastMessage(System.currentTimeMillis(), message, type)
+        _uiState.update { it.copy(toast = msg) }
+        toastJob = viewModelScope.launch {
+            delay(3400L)
+            _uiState.update { if (it.toast?.id == msg.id) it.copy(toast = null) else it }
+        }
+    }
+
+    fun setActiveTab(tab: AppTab) {
+        _uiState.update { it.copy(activeTab = tab) }
+    }
+
+    fun setModeFilter(mode: String) {
+        _uiState.update { it.copy(modeFilter = mode) }
+    }
+
+    fun setLeaderboardSort(sort: String) {
+        _uiState.update { it.copy(leaderboardSort = sort) }
+    }
+
+    fun openAdminToggle() {
+        val s = _uiState.value
+        if (s.activeTab == AppTab.ADMIN) {
+            setActiveTab(AppTab.HOME)
+            return
+        }
+        if (s.currentUser.role != "admin") {
+            showToast("Admin only access.", ToastType.ERROR)
+            return
+        }
+        setActiveTab(AppTab.ADMIN)
+    }
+
+    // Auth
+    fun login(email: String, password: String) {
+        if (email.isBlank() || password.length < 6) {
+            showToast("Enter valid email & 6+ char password.", ToastType.ERROR)
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(authBusy = true) }
+            val result = repo.signIn(email, password)
+            result.onSuccess { session ->
+                sessionStore.saveSession(session)
+                _uiState.update { it.copy(session = session, authBusy = false, isConnecting = true) }
+                refreshCloudData(session, initial = true)
+                startAutoSync()
+            }.onFailure { err ->
+                _uiState.update { it.copy(authBusy = false) }
+                showToast(err.message ?: "Login failed.", ToastType.ERROR)
+            }
+        }
+    }
+
+    fun signUp(
+        email: String,
+        password: String,
+        ign: String,
+        playerId: String,
+        onSwitchToLogin: () -> Unit
+    ) {
+        val cleanId = playerId.trim()
+        if (ign.isBlank() || !Regex("^\\d{8,12}$").matches(cleanId)) {
+            showToast("Enter valid BGMI IGN and 8–12 digit Player ID.", ToastType.ERROR)
+            return
+        }
+        if (email.isBlank() || password.length < 6) {
+            showToast("Enter valid email & 6+ char password.", ToastType.ERROR)
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(authBusy = true) }
+            when (val outcome = repo.signUp(email, password, ign, cleanId)) {
+                is SignUpOutcome.Authenticated -> {
+                    sessionStore.saveSession(outcome.session)
+                    _uiState.update {
+                        it.copy(session = outcome.session, authBusy = false, isConnecting = true)
+                    }
+                    refreshCloudData(outcome.session, initial = true)
+                    startAutoSync()
+                    showToast("Account created! +100 Welcome Coins credited.")
+                }
+                SignUpOutcome.NeedsEmailVerification -> {
+                    _uiState.update { it.copy(authBusy = false) }
+                    showToast("Account created! Check email to verify & Login.", ToastType.INFO)
+                    onSwitchToLogin()
+                }
+                is SignUpOutcome.Error -> {
+                    _uiState.update { it.copy(authBusy = false) }
+                    showToast(outcome.message, ToastType.ERROR)
+                }
+            }
+        }
+    }
+
+    fun logout() {
+        syncJob?.cancel()
+        viewModelScope.launch {
+            val token = _uiState.value.session?.accessToken
+            if (!token.isNullOrBlank()) repo.signOut(token)
+            sessionStore.clearSession()
+            _uiState.update {
+                ClutchUiState(isConnecting = false, session = null)
+            }
+        }
+    }
+
+    // Modals
+    fun openWatchLive(match: MatchItem?) = _uiState.update { it.copy(watchLiveMatch = match) }
+    fun openPrizeModal(match: MatchItem?) = _uiState.update { it.copy(prizeModalMatch = match) }
+    fun openJoinModal(match: MatchItem?) = _uiState.update { it.copy(joinModalMatch = match) }
+    fun openProofModal(match: MatchItem?) = _uiState.update { it.copy(proofModalMatch = match) }
+    fun openReportModal(preset: ReportPreset = ReportPreset()) =
+        _uiState.update { it.copy(reportModalOpen = true, reportPreset = preset) }
+    fun closeReportModal() = _uiState.update { it.copy(reportModalOpen = false) }
+    fun openProModal() = _uiState.update { it.copy(proModalOpen = true) }
+    fun closeProModal() = _uiState.update { it.copy(proModalOpen = false) }
+    fun openReferModal() = _uiState.update { it.copy(referModalOpen = true) }
+    fun closeReferModal() = _uiState.update { it.copy(referModalOpen = false) }
+
+    fun openNotifications() {
+        _uiState.update { state ->
+            state.copy(
+                notifModalOpen = true,
+                db = state.db.copy(
+                    notifications = state.db.notifications.map { it.copy(read = true) }
+                )
+            )
+        }
+    }
+
+    fun closeNotifications() = _uiState.update { it.copy(notifModalOpen = false) }
+
+    // Daily & Ad Rewards
+    fun claimDailyCheckIn() {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val res = repo.callRpc(s.accessToken, "claim_daily_checkin")
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Already claimed today" }, ToastType.INFO)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("+50 Virtual Coins claimed!")
+        }
+    }
+
+    fun startWatchAd() {
+        val state = _uiState.value
+        if (state.isSelfBanned) {
+            showToast("Account banned.", ToastType.ERROR)
+            return
+        }
+        val today = getTodayIST()
+        val adsDone = if (state.db.economy.lastAdDate == today) state.db.economy.adsWatchedTodayBySelf else 0
+        if (adsDone >= state.db.economy.maxAdsPerDay) {
+            showToast("Daily limit (${state.db.economy.maxAdsPerDay} Ads) reached!", ToastType.INFO)
+            return
+        }
+        _uiState.update { it.copy(adModalOpen = true, adTimer = 5) }
+        adTimerJob?.cancel()
+        adTimerJob = viewModelScope.launch {
+            for (sec in 4 downTo 0) {
+                delay(1000L)
+                _uiState.update { it.copy(adTimer = sec) }
+            }
+        }
+    }
+
+    fun closeAdModal() {
+        adTimerJob?.cancel()
+        _uiState.update { it.copy(adModalOpen = false, adTimer = 0) }
+    }
+
+    fun claimAdReward() {
+        val state = _uiState.value
+        if (state.adTimer > 0) return
+        val s = state.session ?: return
+        closeAdModal()
+        viewModelScope.launch {
+            val res = repo.callRpc(s.accessToken, "claim_ad_reward")
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Limit reached" }, ToastType.INFO)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("+25 Coins credited!")
+        }
+    }
+
+    fun claimWelcomeReferral(code: String, onSuccess: () -> Unit) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject().put("p_code", code.trim().uppercase(Locale.US))
+            val res = repo.callRpc(s.accessToken, "apply_referral_code", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Invalid code" }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("+50 Welcome Coins credited!")
+            onSuccess()
+        }
+    }
+
+    fun submitProUtr(utr: String) {
+        val clean = utr.trim()
+        if (clean.length < 8) {
+            showToast("Enter valid 12-digit UTR ID.", ToastType.ERROR)
+            return
+        }
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val res = repo.callRpc(s.accessToken, "submit_pro_utr", JSONObject().put("p_utr", clean))
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Failed to submit UTR." }, ToastType.ERROR)
+                return@launch
+            }
+            _uiState.update { it.copy(proModalOpen = false) }
+            refreshCloudData(s)
+            showToast("UTR submitted! Admin will verify soon.")
+        }
+    }
+
+    // Matches
+    fun requestJoinMatch(match: MatchItem) {
+        val state = _uiState.value
+        val s = state.session ?: return
+        if (state.isSelfBanned) {
+            showToast("Account banned.", ToastType.ERROR)
+            return
+        }
+        val isJoined = match.joinedUserIds.contains(state.currentUser.id)
+        if (isJoined) {
+            if (match.status == "LIVE") {
+                showToast("Match is LIVE! Check Room ID.", ToastType.INFO)
+                setActiveTab(AppTab.MY_MATCHES)
+                return
+            }
+            if (match.status == "COMPLETED") {
+                showToast("Match completed.", ToastType.INFO)
+                return
+            }
+            viewModelScope.launch {
+                val res = repo.callRpc(s.accessToken, "leave_match", JSONObject().put("p_match_id", match.id))
+                if (!res.ok) {
+                    showToast(res.message.ifBlank { "Error leaving match" }, ToastType.ERROR)
+                    return@launch
+                }
+                refreshCloudData(s)
+                showToast("Left ${match.title}. Coins refunded!", ToastType.INFO)
+            }
+            return
+        }
+        if (match.status == "COMPLETED") {
+            showToast("Match ended.", ToastType.ERROR)
+            return
+        }
+        if (match.filledSlots >= match.maxSlots) {
+            showToast("Slots full!", ToastType.ERROR)
+            return
+        }
+        if (state.currentUser.coins < match.entryCost) {
+            showToast("Need ${match.entryCost} Coins!", ToastType.ERROR)
+            return
+        }
+        if (match.mode == "SOLO") {
+            confirmJoinWithTeam(match, state.currentUser.ign, listOf(state.currentUser.ign))
+        } else {
+            openJoinModal(match)
+        }
+    }
+
+    fun confirmJoinWithTeam(match: MatchItem, teamName: String, players: List<String>) {
+        val s = _uiState.value.session ?: return
+        openJoinModal(null)
+        viewModelScope.launch {
+            val playersArr = JSONArray().apply { players.forEach { put(it) } }
+            val params = JSONObject()
+                .put("p_match_id", match.id)
+                .put("p_team_name", teamName.trim().uppercase(Locale.US))
+                .put("p_players", playersArr)
+            val res = repo.callRpc(s.accessToken, "join_match", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Join failed" }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("Joined ${match.title}! -${match.entryCost} Coins")
+        }
+    }
+
+    fun compressProofUri(uri: Uri, onReady: (String?) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(proofUploading = true) }
+            val dataUrl = ImageUtils.compressUriToDataUrl(getApplication(), uri)
+            _uiState.update { it.copy(proofUploading = false) }
+            onReady(dataUrl)
+        }
+    }
+
+    fun submitMatchProof(matchId: String, rank: String, kills: String, screenshot: String?) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_match_id", matchId)
+                .put("p_rank", rank.trim())
+                .put("p_kills", kills.trim())
+                .put("p_screenshot", screenshot ?: JSONObject.NULL)
+            val res = repo.callRpc(s.accessToken, "submit_match_proof", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Failed to upload proof." }, ToastType.ERROR)
+                return@launch
+            }
+            openProofModal(null)
+            refreshCloudData(s)
+            showToast("Result & Screenshot submitted!")
+        }
+    }
+
+    fun submitHackerReport(suspectIgn: String, suspectPlayerId: String, matchTitle: String, reason: String) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_ign", suspectIgn.trim().uppercase(Locale.US))
+                .put("p_player_id", suspectPlayerId.trim().ifBlank { "UNKNOWN" })
+                .put("p_match_title", matchTitle.trim().ifBlank { "General Scrim" })
+                .put("p_reason", reason)
+            val res = repo.callRpc(s.accessToken, "submit_hacker_report", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Could not submit report." }, ToastType.ERROR)
+                return@launch
+            }
+            closeReportModal()
+            refreshCloudData(s)
+            showToast("Hacker report submitted!")
+        }
+    }
+
+    fun redeemUcPack(pack: UcPack, targetPlayerId: String, onSuccess: () -> Unit) {
+        val cleanId = targetPlayerId.trim()
+        if (!Regex("^\\d{8,12}$").matches(cleanId)) {
+            showToast("Enter valid 8–12 digit BGMI ID.", ToastType.ERROR)
+            return
+        }
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_pack_id", pack.id)
+                .put("p_player_id", cleanId)
+            val res = repo.callRpc(s.accessToken, "redeem_uc_pack", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Redemption failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("${pack.ucAmount} UC request submitted!")
+            onSuccess()
+        }
+    }
+
+    fun updateProfile(newIgn: String, newPlayerId: String, onDone: () -> Unit) {
+        val cleanId = newPlayerId.trim()
+        if (newIgn.isBlank() || !Regex("^\\d{8,12}$").matches(cleanId)) {
+            showToast("Enter valid IGN & 8–12 digit ID.", ToastType.ERROR)
+            return
+        }
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_ign", newIgn.trim())
+                .put("p_player_id", cleanId)
+            val res = repo.callRpc(s.accessToken, "update_own_profile", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Update failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("BGMI Profile updated!")
+            onDone()
+        }
+    }
+
+    // Admin actions
+    fun adminCreateMatch(draft: NewMatchDraft) {
+        val s = _uiState.value.session ?: return
+        val slotUnit = when (draft.mode) {
+            "SOLO" -> "Players"
+            "DUO" -> "Duos"
+            "TDM" -> "Teams"
+            else -> "Squads"
+        }
+        val winnersLabel = when (draft.prizePreset) {
+            "TOP5" -> "Top 5 Win"
+            "TDM_MVP" -> "Winner + MVP"
+            "WINNER_ALL" -> "1st Takes All"
+            else -> "Top 3 Win"
+        }
+        val breakupArr = JSONArray().apply {
+            buildPrizeBreakup(draft.prizeUC, draft.prizePreset).forEach { row ->
+                put(
+                    JSONObject()
+                        .put("rank", row.rank)
+                        .put("prize", row.prize)
+                        .put("share", row.share)
+                )
+            }
+        }
+        val params = JSONObject()
+            .put("p_title", draft.title.trim())
+            .put("p_mode", draft.mode)
+            .put("p_map", draft.map)
+            .put("p_date_time", draft.dateTime.trim())
+            .put("p_prize_uc", draft.prizeUC)
+            .put("p_winners_label", winnersLabel)
+            .put("p_prize_breakdown", breakupArr)
+            .put("p_rules", draft.rules)
+            .put("p_max_slots", draft.maxSlots)
+            .put("p_slot_unit", slotUnit)
+            .put("p_entry_cost", draft.entryCost)
+            .put("p_status", draft.status)
+
+        viewModelScope.launch {
+            val res = repo.callRpc(s.accessToken, "admin_create_match", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Create match failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("Match published!")
+        }
+    }
+
+    fun adminUpdateMatch(matchId: String, status: String, roomId: String, roomPass: String) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_match_id", matchId)
+                .put("p_status", status)
+                .put("p_room_id", roomId)
+                .put("p_room_pass", roomPass)
+            val res = repo.callRpc(s.accessToken, "admin_update_match", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Update failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("Match updated!")
+        }
+    }
+
+    fun adminDeleteMatch(matchId: String) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val res = repo.callRpc(s.accessToken, "admin_delete_match", JSONObject().put("p_match_id", matchId))
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Delete failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("Match deleted.", ToastType.INFO)
+        }
+    }
+
+    fun adminVerifyWinner(matchId: String, userId: String, bonus: Int = 50) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_match_id", matchId)
+                .put("p_user_id", userId)
+                .put("p_bonus", bonus)
+            val res = repo.callRpc(s.accessToken, "admin_verify_winner", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Verify failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("Winner Verified!")
+        }
+    }
+
+    fun adminHandleReward(reqId: String, action: String) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject().put("p_req_id", reqId).put("p_action", action)
+            val res = repo.callRpc(s.accessToken, "admin_handle_reward", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Action failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("UC Request updated!")
+        }
+    }
+
+    fun adminHandlePro(reqId: String, action: String) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject().put("p_req_id", reqId).put("p_action", action)
+            val res = repo.callRpc(s.accessToken, "admin_handle_pro", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Action failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("PRO updated!")
+        }
+    }
+
+    fun adminBanFromReport(reportId: String, playerId: String) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_player_id", playerId)
+                .put("p_report_id", reportId)
+                .put("p_dismiss", false)
+            val res = repo.callRpc(s.accessToken, "admin_ban_player", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Ban failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("Hacker Banned!")
+        }
+    }
+
+    fun adminDismissReport(reportId: String) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_player_id", JSONObject.NULL)
+                .put("p_report_id", reportId)
+                .put("p_dismiss", true)
+            repo.callRpc(s.accessToken, "admin_ban_player", params)
+            refreshCloudData(s)
+            showToast("Report dismissed.", ToastType.INFO)
+        }
+    }
+
+    fun adminAdjustUser(
+        userId: String,
+        coinDelta: Int = 0,
+        winDelta: Int = 0,
+        togglePro: Boolean = false,
+        toggleBan: Boolean = false
+    ) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val params = JSONObject()
+                .put("p_user_id", userId)
+                .put("p_coin_delta", coinDelta)
+                .put("p_win_delta", winDelta)
+                .put("p_toggle_pro", togglePro)
+                .put("p_toggle_ban", toggleBan)
+            val res = repo.callRpc(s.accessToken, "admin_adjust_user", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Update failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("User updated!")
+        }
+    }
+
+    fun adminUpdateEconomy(updated: EconomyConfig) {
+        val s = _uiState.value.session ?: return
+        viewModelScope.launch {
+            val ecoJson = JSONObject()
+                .put("totalAdViews", updated.totalAdViews)
+                .put("adRatePerViewINR", updated.adRatePerViewINR)
+                .put("sponsorMonthlyINR", updated.sponsorMonthlyINR)
+                .put("proPriceINR", updated.proPriceINR)
+                .put("giveawaySharePercent", updated.giveawaySharePercent)
+                .put("maxAdsPerDay", updated.maxAdsPerDay)
+            val res = repo.callRpc(s.accessToken, "admin_update_economy", JSONObject().put("p_economy", ecoJson))
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Save failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("Settings saved!")
+        }
+    }
+}

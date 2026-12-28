@@ -1,0 +1,574 @@
+package com.example.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+
+sealed class SignUpOutcome {
+    data class Authenticated(val session: AuthSession) : SignUpOutcome()
+    data object NeedsEmailVerification : SignUpOutcome()
+    data class Error(val message: String) : SignUpOutcome()
+}
+
+data class RpcOutcome(
+    val ok: Boolean,
+    val message: String = ""
+)
+
+class SupabaseRepository {
+
+    private val baseUrl: String = ClutchConfig.SUPABASE_URL.trimEnd('/')
+    private val anonKey: String = ClutchConfig.SUPABASE_PUBLISHABLE_KEY
+
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(25, TimeUnit.SECONDS)
+        .build()
+
+    val isConfigured: Boolean
+        get() = baseUrl.startsWith("http") && anonKey.isNotBlank()
+
+    suspend fun signUp(
+        email: String,
+        password: String,
+        ign: String,
+        playerId: String
+    ): SignUpOutcome = withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext SignUpOutcome.Error("Supabase backend not configured.")
+        try {
+            val payload = JSONObject().apply {
+                put("email", email.trim())
+                put("password", password)
+                put("data", JSONObject().apply {
+                    put("ign", ign.trim().uppercase(Locale.US))
+                    put("player_id", playerId.trim())
+                })
+            }
+            val request = Request.Builder()
+                .url("$baseUrl/auth/v1/signup")
+                .addHeader("apikey", anonKey)
+                .addHeader("Content-Type", "application/json")
+                .post(payload.toString().toRequestBody(jsonMediaType))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val json = raw.toJsonObjectOrNull() ?: JSONObject()
+                if (!response.isSuccessful) {
+                    return@withContext SignUpOutcome.Error(extractAuthError(json, "Sign up failed."))
+                }
+                val accessToken = json.optString("access_token", "")
+                val refreshToken = json.optString("refresh_token", "")
+                val userObj = json.optJSONObject("user")
+                val userId = userObj?.optString("id", "").orEmpty().ifBlank { json.optString("id", "") }
+                if (accessToken.isNotBlank() && userId.isNotBlank()) {
+                    SignUpOutcome.Authenticated(
+                        AuthSession(
+                            accessToken = accessToken,
+                            refreshToken = refreshToken,
+                            userId = userId,
+                            email = userObj?.optString("email", email).orEmpty()
+                        )
+                    )
+                } else {
+                    SignUpOutcome.NeedsEmailVerification
+                }
+            }
+        } catch (e: Exception) {
+            SignUpOutcome.Error(e.message ?: "Connection error")
+        }
+    }
+
+    suspend fun signIn(email: String, password: String): Result<AuthSession> =
+        withContext(Dispatchers.IO) {
+            if (!isConfigured) return@withContext Result.failure(IllegalStateException("Backend not configured."))
+            try {
+                val payload = JSONObject().apply {
+                    put("email", email.trim())
+                    put("password", password)
+                }
+                val request = Request.Builder()
+                    .url("$baseUrl/auth/v1/token?grant_type=password")
+                    .addHeader("apikey", anonKey)
+                    .addHeader("Content-Type", "application/json")
+                    .post(payload.toString().toRequestBody(jsonMediaType))
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    val json = raw.toJsonObjectOrNull() ?: JSONObject()
+                    if (!response.isSuccessful) {
+                        return@withContext Result.failure(
+                            IllegalStateException(extractAuthError(json, "Invalid email or password."))
+                        )
+                    }
+                    val accessToken = json.optString("access_token", "")
+                    val refreshToken = json.optString("refresh_token", "")
+                    val userObj = json.optJSONObject("user")
+                    val userId = userObj?.optString("id", "").orEmpty()
+                    if (accessToken.isBlank() || userId.isBlank()) {
+                        return@withContext Result.failure(IllegalStateException("Invalid login response."))
+                    }
+                    Result.success(
+                        AuthSession(
+                            accessToken = accessToken,
+                            refreshToken = refreshToken,
+                            userId = userId,
+                            email = userObj?.optString("email", email).orEmpty()
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun refreshSession(refreshToken: String): AuthSession? = withContext(Dispatchers.IO) {
+        if (!isConfigured || refreshToken.isBlank()) return@withContext null
+        try {
+            val payload = JSONObject().put("refresh_token", refreshToken)
+            val request = Request.Builder()
+                .url("$baseUrl/auth/v1/token?grant_type=refresh_token")
+                .addHeader("apikey", anonKey)
+                .addHeader("Content-Type", "application/json")
+                .post(payload.toString().toRequestBody(jsonMediaType))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val json = response.body?.string().orEmpty().toJsonObjectOrNull() ?: return@withContext null
+                val access = json.optString("access_token", "")
+                val refresh = json.optString("refresh_token", refreshToken)
+                val userObj = json.optJSONObject("user")
+                val uid = userObj?.optString("id", "").orEmpty()
+                if (access.isBlank() || uid.isBlank()) null
+                else AuthSession(access, refresh, uid, userObj?.optString("email", "").orEmpty())
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun signOut(accessToken: String) = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder()
+                .url("$baseUrl/auth/v1/logout")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .post("{}".toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(request).execute().close()
+        } catch (_: Exception) {
+            // Best effort server logout
+        }
+    }
+
+    suspend fun fetchAllData(session: AuthSession): Result<ClutchDb> = coroutineScope {
+        try {
+            val token = session.accessToken
+            val uid = session.userId
+
+            val cfgDef = async { getArray("app_config?select=*&key=eq.economy", token) }
+            val banDef = async { getArray("banned_player_ids?select=player_id", token) }
+            val profDef = async { getArray("profiles?select=*&order=wins.desc", token) }
+            val matchDef = async { getArray("matches?select=*&order=created_at.desc", token) }
+            val entryDef = async { getArray("match_entries?select=*", token) }
+            val roomDef = async { getArray("match_rooms?select=*", token) }
+            val packDef = async { getArray("uc_packs?select=*&order=uc_amount.asc", token) }
+            val rewDef = async { getArray("reward_requests?select=*&order=created_at.desc", token) }
+            val proDef = async { getArray("pro_requests?select=*&order=created_at.desc", token) }
+            val repDef = async { getArray("hacker_reports?select=*&order=created_at.desc", token) }
+            val txDef = async { getArray("transactions?select=*&user_id=eq.$uid&order=created_at.desc", token) }
+            val notifDef = async { getArray("notifications?select=*&order=created_at.desc&limit=20", token) }
+
+            val cfgArr = cfgDef.await()
+            val banArr = banDef.await()
+            val profArr = profDef.await()
+            val matchArr = matchDef.await()
+            val entryArr = entryDef.await()
+            val roomArr = roomDef.await()
+            val packArr = packDef.await()
+            val rewArr = rewDef.await()
+            val proArr = proDef.await()
+            val repArr = repDef.await()
+            val txArr = txDef.await()
+            val notifArr = notifDef.await()
+
+            // Group entries by match_id
+            val entriesByMatch = mutableMapOf<String, MutableList<JSONObject>>()
+            for (i in 0 until entryArr.length()) {
+                val e = entryArr.optJSONObject(i) ?: continue
+                val mid = e.optString("match_id", "")
+                if (mid.isNotBlank()) entriesByMatch.getOrPut(mid) { mutableListOf() }.add(e)
+            }
+
+            // Map rooms by match_id
+            val roomsByMatch = mutableMapOf<String, JSONObject>()
+            for (i in 0 until roomArr.length()) {
+                val r = roomArr.optJSONObject(i) ?: continue
+                val mid = r.optString("match_id", "")
+                if (mid.isNotBlank()) roomsByMatch[mid] = r
+            }
+
+            val matches = buildList {
+                for (i in 0 until matchArr.length()) {
+                    val m = matchArr.optJSONObject(i) ?: continue
+                    val mid = m.optString("id", "")
+                    val entries = entriesByMatch[mid].orEmpty()
+                    val teams = mutableMapOf<String, JoinedTeam>()
+                    val joinedIds = mutableListOf<String>()
+
+                    for (e in entries) {
+                        val eUid = e.optString("user_id", "")
+                        if (eUid.isBlank()) continue
+                        joinedIds.add(eUid)
+                        val playersJson = e.optJSONArray("players")
+                        val players = buildList {
+                            if (playersJson != null) {
+                                for (pIdx in 0 until playersJson.length()) {
+                                    val name = playersJson.optString(pIdx, "")
+                                    if (name.isNotBlank()) add(name)
+                                }
+                            }
+                        }
+                        val shot = if (e.isNull("screenshot_url")) null else e.optString("screenshot_url", "").ifBlank { null }
+                        teams[eUid] = JoinedTeam(
+                            teamName = e.optString("team_name", ""),
+                            players = players,
+                            rank = e.optString("rank_achieved", ""),
+                            kills = if (e.isNull("kills")) "" else e.optString("kills", ""),
+                            screenshot = shot,
+                            verified = e.optBoolean("verified", false)
+                        )
+                    }
+
+                    val rm = roomsByMatch[mid]
+                    val prizeUC = m.optInt("prize_uc", 0)
+                    val breakdown = parsePrizeBreakdown(m.optJSONArray("prize_breakdown"), prizeUC)
+
+                    add(
+                        MatchItem(
+                            id = mid,
+                            title = m.optString("title", "BGMI Scrim"),
+                            mode = m.optString("mode", "SQUAD"),
+                            map = m.optString("map", "Erangel"),
+                            dateTime = m.optString("date_time", ""),
+                            prizeUC = prizeUC,
+                            winnersLabel = m.optString("winners_label", "Top 3 Win"),
+                            prizeBreakdown = breakdown,
+                            rules = if (m.isNull("rules")) "" else m.optString("rules", ""),
+                            filledSlots = entries.size,
+                            maxSlots = m.optInt("max_slots", 25).coerceAtLeast(1),
+                            slotUnit = m.optString("slot_unit", "Squads"),
+                            entryCost = m.optInt("entry_cost", 0),
+                            status = m.optString("status", "UPCOMING"),
+                            streamUrl = if (m.isNull("stream_url")) "" else m.optString("stream_url", ""),
+                            roomId = rm?.optString("room_id", "").orEmpty(),
+                            roomPass = rm?.optString("room_pass", "").orEmpty(),
+                            joinedUserIds = joinedIds,
+                            joinedTeams = teams
+                        )
+                    )
+                }
+            }
+
+            val users = buildList {
+                for (i in 0 until profArr.length()) {
+                    val u = profArr.optJSONObject(i) ?: continue
+                    add(
+                        UserProfile(
+                            id = u.optString("id", ""),
+                            ign = u.optString("ign", "PLAYER"),
+                            playerId = if (u.isNull("player_id")) "" else u.optString("player_id", ""),
+                            coins = u.optInt("coins", 0),
+                            wins = u.optInt("wins", 0),
+                            matchesPlayed = u.optInt("matches_played", 0),
+                            totalCoinsEarned = u.optInt("total_coins_earned", 0),
+                            lastCheckInDate = if (u.isNull("last_checkin_date")) null else u.optString("last_checkin_date", ""),
+                            isPro = u.optBoolean("is_pro", false),
+                            isBanned = u.optBoolean("is_banned", false),
+                            role = u.optString("role", "player"),
+                            referralCode = u.optString("referral_code", "CLUTCH11"),
+                            referralsCount = u.optInt("referrals_count", 0),
+                            claimedWelcomeRef = u.optBoolean("claimed_welcome_ref", false),
+                            adsWatchedToday = u.optInt("ads_watched_today", 0),
+                            lastAdDate = if (u.isNull("last_ad_date")) null else u.optString("last_ad_date", "")
+                        )
+                    )
+                }
+            }
+
+            val bannedIds = buildList {
+                for (i in 0 until banArr.length()) {
+                    val b = banArr.optJSONObject(i) ?: continue
+                    val pid = b.optString("player_id", "")
+                    if (pid.isNotBlank()) add(pid)
+                }
+            }
+
+            val me = users.find { it.id == uid }
+            val ecoJson = cfgArr.optJSONObject(0)?.optJSONObject("value")
+            val economy = EconomyConfig(
+                totalAdViews = ecoJson?.optInt("totalAdViews", 1420) ?: 1420,
+                adRatePerViewINR = ecoJson?.optDouble("adRatePerViewINR", 0.25) ?: 0.25,
+                sponsorMonthlyINR = ecoJson?.optInt("sponsorMonthlyINR", 500) ?: 500,
+                proPriceINR = ecoJson?.optInt("proPriceINR", 49) ?: 49,
+                giveawaySharePercent = ecoJson?.optInt("giveawaySharePercent", 50) ?: 50,
+                adsWatchedTodayBySelf = me?.adsWatchedToday ?: 0,
+                lastAdDate = me?.lastAdDate,
+                maxAdsPerDay = ecoJson?.optInt("maxAdsPerDay", 5) ?: 5
+            )
+
+            val ucPacks = buildList {
+                for (i in 0 until packArr.length()) {
+                    val p = packArr.optJSONObject(i) ?: continue
+                    add(
+                        UcPack(
+                            id = p.optString("id", ""),
+                            ucAmount = p.optInt("uc_amount", 60),
+                            coinCost = p.optInt("coin_cost", 1000),
+                            label = p.optString("label", "UC Pack"),
+                            popular = p.optBoolean("popular", false)
+                        )
+                    )
+                }
+            }
+
+            val rewardRequests = buildList {
+                for (i in 0 until rewArr.length()) {
+                    val r = rewArr.optJSONObject(i) ?: continue
+                    add(
+                        RewardRequest(
+                            id = r.optString("id", ""),
+                            userId = r.optString("user_id", ""),
+                            ign = r.optString("ign", ""),
+                            playerId = r.optString("player_id", ""),
+                            ucAmount = r.optInt("uc_amount", 0),
+                            coinCost = r.optInt("coin_cost", 0),
+                            status = r.optString("status", "PENDING"),
+                            createdAt = formatDateShort(r.optString("created_at", ""))
+                        )
+                    )
+                }
+            }
+
+            val proRequests = buildList {
+                for (i in 0 until proArr.length()) {
+                    val p = proArr.optJSONObject(i) ?: continue
+                    add(
+                        ProRequest(
+                            id = p.optString("id", ""),
+                            userId = p.optString("user_id", ""),
+                            ign = p.optString("ign", ""),
+                            amountINR = p.optInt("amount_inr", 49),
+                            utr = p.optString("utr", ""),
+                            status = p.optString("status", "PENDING"),
+                            createdAt = formatDateShort(p.optString("created_at", ""))
+                        )
+                    )
+                }
+            }
+
+            val hackerReports = buildList {
+                for (i in 0 until repArr.length()) {
+                    val r = repArr.optJSONObject(i) ?: continue
+                    add(
+                        HackerReport(
+                            id = r.optString("id", ""),
+                            suspectIgn = r.optString("suspect_ign", ""),
+                            suspectPlayerId = r.optString("suspect_player_id", "UNKNOWN"),
+                            matchTitle = r.optString("match_title", ""),
+                            reason = r.optString("reason", ""),
+                            reportedBy = r.optString("reported_by", ""),
+                            status = r.optString("status", "OPEN"),
+                            createdAt = formatDateShort(r.optString("created_at", ""))
+                        )
+                    )
+                }
+            }
+
+            val transactions = buildList {
+                for (i in 0 until txArr.length()) {
+                    val t = txArr.optJSONObject(i) ?: continue
+                    add(
+                        CoinTransaction(
+                            id = t.optString("id", ""),
+                            userId = t.optString("user_id", ""),
+                            title = t.optString("title", ""),
+                            amount = t.optInt("amount", 0),
+                            type = t.optString("type", ""),
+                            date = formatDateTimeShort(t.optString("created_at", ""))
+                        )
+                    )
+                }
+            }
+
+            val notifications = buildList {
+                for (i in 0 until notifArr.length()) {
+                    val n = notifArr.optJSONObject(i) ?: continue
+                    add(
+                        AppNotification(
+                            id = n.optString("id", ""),
+                            title = n.optString("title", ""),
+                            body = n.optString("body", ""),
+                            time = formatTimeShort(n.optString("created_at", "")),
+                            read = false
+                        )
+                    )
+                }
+            }
+
+            Result.success(
+                ClutchDb(
+                    currentUserId = uid,
+                    bannedPlayerIds = bannedIds,
+                    economy = economy,
+                    notifications = notifications,
+                    hackerReports = hackerReports,
+                    proRequests = proRequests,
+                    users = users,
+                    matches = matches,
+                    ucPacks = ucPacks,
+                    transactions = transactions,
+                    rewardRequests = rewardRequests
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun callRpc(
+        accessToken: String,
+        rpcName: String,
+        params: JSONObject = JSONObject()
+    ): RpcOutcome = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder()
+                .url("$baseUrl/rest/v1/rpc/$rpcName")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .post(params.toString().toRequestBody(jsonMediaType))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val err = raw.toJsonObjectOrNull()?.let {
+                        it.optString("message", "").ifBlank { it.optString("error", "Request failed.") }
+                    } ?: "Request failed (${response.code})"
+                    return@withContext RpcOutcome(false, err)
+                }
+                val json = raw.toJsonObjectOrNull()
+                if (json != null && json.has("ok")) {
+                    RpcOutcome(json.optBoolean("ok", false), json.optString("message", ""))
+                } else {
+                    RpcOutcome(true, "")
+                }
+            }
+        } catch (e: Exception) {
+            RpcOutcome(false, e.message ?: "Network error")
+        }
+    }
+
+    private suspend fun getArray(pathAndQuery: String, accessToken: String): JSONArray =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url("$baseUrl/rest/v1/$pathAndQuery")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext JSONArray()
+                val raw = response.body?.string().orEmpty()
+                try {
+                    JSONArray(raw)
+                } catch (_: Exception) {
+                    JSONArray()
+                }
+            }
+        }
+
+    private fun parsePrizeBreakdown(arr: JSONArray?, totalUC: Int): List<PrizeRow> {
+        if (arr == null || arr.length() == 0) return buildPrizeBreakup(totalUC)
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                add(
+                    PrizeRow(
+                        rank = obj.optString("rank", "#${i + 1}"),
+                        prize = obj.optString("prize", ""),
+                        share = obj.optString("share", "")
+                    )
+                )
+            }
+        }.ifEmpty { buildPrizeBreakup(totalUC) }
+    }
+
+    private fun extractAuthError(json: JSONObject, fallback: String): String {
+        return json.optString("msg", "")
+            .ifBlank { json.optString("error_description", "") }
+            .ifBlank { json.optString("message", "") }
+            .ifBlank { json.optString("error", fallback) }
+    }
+
+    private fun String.toJsonObjectOrNull(): JSONObject? {
+        if (isBlank()) return null
+        return try {
+            JSONObject(this)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun parseIsoDate(iso: String): java.util.Date? {
+        if (iso.isBlank()) return null
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        )
+        for (p in patterns) {
+            try {
+                val sdf = SimpleDateFormat(p, Locale.US)
+                sdf.timeZone = TimeZone.getTimeZone("UTC")
+                return sdf.parse(iso)
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    private fun formatDateShort(iso: String): String {
+        val d = parseIsoDate(iso) ?: return iso.take(10)
+        return SimpleDateFormat("MMM d, yyyy", Locale.US).format(d)
+    }
+
+    private fun formatDateTimeShort(iso: String): String {
+        val d = parseIsoDate(iso) ?: return iso.take(16)
+        return SimpleDateFormat("MMM d, hh:mm a", Locale.US).format(d)
+    }
+
+    private fun formatTimeShort(iso: String): String {
+        val d = parseIsoDate(iso) ?: return ""
+        return SimpleDateFormat("hh:mm a", Locale.US).format(d)
+    }
+}

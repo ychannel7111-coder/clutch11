@@ -1,0 +1,907 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.ClutchDb
+import com.example.data.EconomyConfig
+import com.example.data.MatchItem
+import com.example.data.NewMatchDraft
+import com.example.data.UserProfile
+import com.example.ui.components.clutchTextFieldColors
+import com.example.ui.components.formatNumber
+import com.example.ui.components.primaryBrandButtonColors
+import com.example.ui.theme.Amber300
+import com.example.ui.theme.Amber400
+import com.example.ui.theme.BrandOrange
+import com.example.ui.theme.BrandOrangeDim
+import com.example.ui.theme.Emerald400
+import com.example.ui.theme.Emerald600
+import com.example.ui.theme.Red400
+import com.example.ui.theme.Red500
+import com.example.ui.theme.Red600
+import com.example.ui.theme.Red950
+import com.example.ui.theme.Surface800
+import com.example.ui.theme.Surface850
+import com.example.ui.theme.Surface900
+import com.example.ui.theme.Surface950
+import com.example.ui.theme.Zinc300
+import com.example.ui.theme.Zinc400
+import com.example.ui.theme.Zinc700
+import com.example.ui.theme.Zinc800
+import com.example.util.ImageUtils
+import kotlin.math.roundToInt
+
+@Composable
+fun AdminScreen(
+    db: ClutchDb,
+    onBack: () -> Unit,
+    onCreateMatch: (NewMatchDraft) -> Unit,
+    onUpdateMatch: (matchId: String, status: String, roomId: String, roomPass: String) -> Unit,
+    onDeleteMatch: (matchId: String) -> Unit,
+    onVerifyWinner: (matchId: String, userId: String, bonus: Int) -> Unit,
+    onHandleReward: (reqId: String, action: String) -> Unit,
+    onHandlePro: (reqId: String, action: String) -> Unit,
+    onBanFromReport: (reportId: String, playerId: String) -> Unit,
+    onDismissReport: (reportId: String) -> Unit,
+    onAdjustUser: (userId: String, coinDelta: Int, winDelta: Int, togglePro: Boolean, toggleBan: Boolean) -> Unit,
+    onUpdateEconomy: (EconomyConfig) -> Unit,
+    contentPadding: PaddingValues
+) {
+    BackHandler(onBack = onBack)
+
+    var adminTab by remember { mutableStateOf("profit") }
+    var sponsorInput by remember(db.economy.sponsorMonthlyINR) {
+        mutableStateOf(db.economy.sponsorMonthlyINR.toString())
+    }
+    var proPriceInput by remember(db.economy.proPriceINR) {
+        mutableStateOf(db.economy.proPriceINR.toString())
+    }
+    var draft by remember { mutableStateOf(NewMatchDraft()) }
+    var prizeUcText by remember { mutableStateOf("600") }
+    var entryCostText by remember { mutableStateOf("10") }
+
+    val proMembersCount = db.users.count { it.isPro }
+    val adRev = (db.economy.totalAdViews * db.economy.adRatePerViewINR).roundToInt()
+    val proRev = proMembersCount * db.economy.proPriceINR
+    val gross = adRev + proRev + db.economy.sponsorMonthlyINR
+    val pool = ((gross * db.economy.giveawaySharePercent) / 100f).roundToInt()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Shield,
+                        contentDescription = null,
+                        tint = BrandOrange,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = "ADMIN CONTROL",
+                        style = MaterialTheme.typography.headlineLarge.copy(color = Color.White)
+                    )
+                }
+                Text(
+                    text = "Live Cloud Database Connected",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400)
+                )
+            }
+        }
+
+        // 5-Tab Bar
+        item {
+            Surface(
+                color = Surface850,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Zinc800),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        "profit" to "Profit",
+                        "matches" to "Match",
+                        "rewards" to "Pay",
+                        "hackers" to "Ban",
+                        "users" to "Users"
+                    ).forEach { (id, label) ->
+                        val selected = adminTab == id
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) BrandOrange else Color.Transparent)
+                                .clickable { adminTab = id }
+                                .padding(vertical = 10.dp)
+                                .testTag("admin_tab_$id"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = if (selected) Color.White else Zinc400,
+                                    fontSize = 11.sp
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        when (adminTab) {
+            "profit" -> {
+                item {
+                    Surface(
+                        color = BrandOrangeDim,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                color = Surface900,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        "GIVEAWAY POOL",
+                                        style = MaterialTheme.typography.labelSmall.copy(color = Zinc400)
+                                    )
+                                    Text(
+                                        "₹${formatNumber(pool)}",
+                                        style = MaterialTheme.typography.headlineMedium.copy(color = Color.White)
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = Surface900,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.45f)),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        "YOUR NET PROFIT",
+                                        style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
+                                    )
+                                    Text(
+                                        "₹${formatNumber(gross - pool)}",
+                                        style = MaterialTheme.typography.headlineMedium.copy(color = Emerald400)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Zinc800),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            EconomyLine("Ads (${db.economy.totalAdViews} views)", "₹$adRev")
+                            EconomyLine("PRO ($proMembersCount × ₹${db.economy.proPriceINR})", "₹$proRev")
+                            EconomyLine("Sponsors", "₹${db.economy.sponsorMonthlyINR}")
+
+                            var sliderPercent by remember(db.economy.giveawaySharePercent) {
+                                mutableStateOf(db.economy.giveawaySharePercent.toFloat())
+                            }
+                            Text(
+                                text = "Giveaway Pool Share: ${sliderPercent.roundToInt()}%",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                            )
+                            Slider(
+                                value = sliderPercent,
+                                onValueChange = { sliderPercent = it },
+                                onValueChangeFinished = {
+                                    onUpdateEconomy(
+                                        db.economy.copy(giveawaySharePercent = sliderPercent.roundToInt())
+                                    )
+                                },
+                                valueRange = 20f..80f,
+                                steps = 11,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = BrandOrange,
+                                    activeTrackColor = BrandOrange
+                                )
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = sponsorInput,
+                                    onValueChange = { sponsorInput = it.filter(Char::isDigit) },
+                                    label = { Text("Sponsor (₹)") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = proPriceInput,
+                                    onValueChange = { proPriceInput = it.filter(Char::isDigit) },
+                                    label = { Text("PRO Price (₹)") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    onUpdateEconomy(
+                                        db.economy.copy(
+                                            sponsorMonthlyINR = sponsorInput.toIntOrNull() ?: 500,
+                                            proPriceINR = proPriceInput.toIntOrNull() ?: 49
+                                        )
+                                    )
+                                },
+                                colors = primaryBrandButtonColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_save_economy_button")
+                            ) {
+                                Text("SAVE ECONOMY SETTINGS", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            }
+
+            "matches" -> {
+                item {
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Zinc800),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "+ CREATE MATCH",
+                                style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                            )
+                            OutlinedTextField(
+                                value = draft.title,
+                                onValueChange = { draft = draft.copy(title = it) },
+                                label = { Text("Match Title") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            ChipRow(
+                                label = "Mode",
+                                options = listOf("SQUAD", "DUO", "SOLO", "TDM"),
+                                selected = draft.mode,
+                                onSelect = { mode ->
+                                    draft = if (mode == "TDM") {
+                                        draft.copy(mode = mode, map = "Warehouse", maxSlots = 2, prizePreset = "TDM_MVP")
+                                    } else {
+                                        draft.copy(
+                                            mode = mode,
+                                            map = "Erangel",
+                                            maxSlots = if (mode == "SOLO") 100 else 25,
+                                            prizePreset = "TOP3"
+                                        )
+                                    }
+                                }
+                            )
+
+                            ChipRow(
+                                label = "Map",
+                                options = listOf("Erangel", "Miramar", "Sanhok", "Livik", "Warehouse", "Hangar"),
+                                selected = draft.map,
+                                onSelect = { draft = draft.copy(map = it) }
+                            )
+
+                            OutlinedTextField(
+                                value = draft.dateTime,
+                                onValueChange = { draft = draft.copy(dateTime = it) },
+                                label = { Text("Date & Time") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = prizeUcText,
+                                    onValueChange = { prizeUcText = it.filter(Char::isDigit) },
+                                    label = { Text("Prize UC") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = entryCostText,
+                                    onValueChange = { entryCostText = it.filter(Char::isDigit) },
+                                    label = { Text("Entry Coins") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    if (draft.title.isNotBlank()) {
+                                        onCreateMatch(
+                                            draft.copy(
+                                                prizeUC = prizeUcText.toIntOrNull() ?: 600,
+                                                entryCost = entryCostText.toIntOrNull() ?: 10
+                                            )
+                                        )
+                                        draft = draft.copy(title = "")
+                                    }
+                                },
+                                colors = primaryBrandButtonColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_publish_match_button")
+                            ) {
+                                Text("PUBLISH MATCH", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+
+                items(db.matches, key = { it.id }) { match ->
+                    AdminMatchRow(
+                        match = match,
+                        users = db.users,
+                        onUpdate = onUpdateMatch,
+                        onDelete = onDeleteMatch,
+                        onVerifyWinner = onVerifyWinner
+                    )
+                }
+            }
+
+            "rewards" -> {
+                if (db.proRequests.isEmpty() && db.rewardRequests.isEmpty()) {
+                    item {
+                        EmptyAdminCard("No pending PRO or UC requests.")
+                    }
+                }
+                items(db.proRequests, key = { "pro_${it.id}" }) { pr ->
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Amber400.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "₹${pr.amountINR} PRO • ${pr.ign}",
+                                    style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                                )
+                                Text(
+                                    "UTR: ${pr.utr} • ${pr.status}",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                )
+                            }
+                            if (pr.status == "PENDING") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SmallActionButton("Approve", Emerald600, Color.White) {
+                                        onHandlePro(pr.id, "APPROVE")
+                                    }
+                                    SmallActionButton("Reject", Red600.copy(alpha = 0.22f), Red400) {
+                                        onHandlePro(pr.id, "REJECT")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                items(db.rewardRequests, key = { "rew_${it.id}" }) { req ->
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Zinc800),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "${req.ucAmount} UC • ${req.ign}",
+                                    style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                                )
+                                Text(
+                                    "ID: ${req.playerId} • ${req.status}",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                )
+                            }
+                            if (req.status == "PENDING") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SmallActionButton("Sent", Emerald600, Color.White) {
+                                        onHandleReward(req.id, "APPROVE")
+                                    }
+                                    SmallActionButton("Refund", Red600.copy(alpha = 0.22f), Red400) {
+                                        onHandleReward(req.id, "REJECT")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "hackers" -> {
+                item {
+                    Surface(
+                        color = Red950.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Red500.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Banned IDs: ${db.bannedPlayerIds.joinToString(", ").ifBlank { "None" }}",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFFFECACA)),
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+                if (db.hackerReports.isEmpty()) {
+                    item { EmptyAdminCard("No hacker reports submitted.") }
+                } else {
+                    items(db.hackerReports, key = { it.id }) { rep ->
+                        Surface(
+                            color = Surface850,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Zinc800),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${rep.suspectIgn} (${rep.status})",
+                                        style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                                    )
+                                    Text(
+                                        "ID: ${rep.suspectPlayerId} • ${rep.reason}",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                    )
+                                }
+                                if (rep.status == "OPEN") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        SmallActionButton("Ban", Red600, Color.White) {
+                                            onBanFromReport(rep.id, rep.suspectPlayerId)
+                                        }
+                                        SmallActionButton("Dismiss", Surface800, Zinc300) {
+                                            onDismissReport(rep.id)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "users" -> {
+                items(db.users, key = { it.id }) { user ->
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Zinc800),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = user.ign,
+                                    style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                                )
+                                if (user.isBanned) {
+                                    Text(
+                                        text = "[BANNED]",
+                                        style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "ID: ${user.playerId.ifBlank { "-" }} • ${user.coins} Coins • ${user.wins} Wins",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                SmallActionButton("+100", Emerald600.copy(alpha = 0.22f), Emerald400) {
+                                    onAdjustUser(user.id, 100, 0, false, false)
+                                }
+                                SmallActionButton("+1 Win", BrandOrangeDim, BrandOrange) {
+                                    onAdjustUser(user.id, 0, 1, false, false)
+                                }
+                                SmallActionButton(
+                                    if (user.isPro) "UnPRO" else "PRO",
+                                    Amber400.copy(alpha = 0.2f),
+                                    Amber300
+                                ) {
+                                    onAdjustUser(user.id, 0, 0, true, false)
+                                }
+                                if (user.id != db.currentUserId) {
+                                    SmallActionButton(
+                                        if (user.isBanned) "Unban" else "Ban",
+                                        Red600.copy(alpha = 0.25f),
+                                        Red400
+                                    ) {
+                                        onAdjustUser(user.id, 0, 0, false, true)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdminMatchRow(
+    match: MatchItem,
+    users: List<UserProfile>,
+    onUpdate: (matchId: String, status: String, roomId: String, roomPass: String) -> Unit,
+    onDelete: (matchId: String) -> Unit,
+    onVerifyWinner: (matchId: String, userId: String, bonus: Int) -> Unit
+) {
+    var status by remember(match.status) { mutableStateOf(match.status) }
+    var roomId by remember(match.roomId) { mutableStateOf(match.roomId) }
+    var roomPass by remember(match.roomPass) { mutableStateOf(match.roomPass) }
+    var showTeams by remember { mutableStateOf(false) }
+
+    Surface(
+        color = Surface850,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, Zinc800),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(match.title, style = MaterialTheme.typography.titleSmall.copy(color = Color.White))
+                    Text(
+                        "${match.filledSlots}/${match.maxSlots} Joined • ${match.prizeUC} UC",
+                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Teams (${match.joinedUserIds.size})",
+                        style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable { showTeams = !showTeams }
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                    Text(
+                        text = "Delete",
+                        style = MaterialTheme.typography.labelSmall.copy(color = Red400),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable { onDelete(match.id) }
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            ChipRow(
+                label = "Status",
+                options = listOf("UPCOMING", "LIVE", "COMPLETED"),
+                selected = status,
+                onSelect = { status = it }
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = roomId,
+                    onValueChange = { roomId = it },
+                    label = { Text("Room ID") },
+                    singleLine = true,
+                    colors = clutchTextFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = roomPass,
+                    onValueChange = { roomPass = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    colors = clutchTextFieldColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (showTeams && match.joinedUserIds.isNotEmpty()) {
+                Surface(
+                    color = Surface950,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        match.joinedUserIds.forEach { uid ->
+                            val u = users.find { it.id == uid }
+                            val team = match.joinedTeams[uid]
+                            Surface(
+                                color = Surface900,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = team?.teamName?.ifBlank { u?.ign } ?: (u?.ign ?: "Player"),
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                        if (team?.verified == true) {
+                                            Text(
+                                                "VERIFIED ✓",
+                                                style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
+                                            )
+                                        } else {
+                                            SmallActionButton("Verify Winner", BrandOrange, Color.White) {
+                                                onVerifyWinner(match.id, uid, 50)
+                                            }
+                                        }
+                                    }
+                                    val bmp = remember(team?.screenshot) {
+                                        ImageUtils.decodeDataUrlBitmap(team?.screenshot)
+                                    }
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Result proof screenshot",
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(120.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Button(
+                    onClick = { onUpdate(match.id, status, roomId, roomPass) },
+                    colors = primaryBrandButtonColors(),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text("SAVE", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChipRow(
+    label: String,
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(color = Zinc400))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            options.forEach { opt ->
+                val isSel = opt == selected
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isSel) BrandOrange else Surface950)
+                        .clickable { onSelect(opt) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = opt,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = if (isSel) Color.White else Zinc400
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EconomyLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = Color.White,
+                fontWeight = FontWeight.Bold
+            )
+        )
+    }
+}
+
+@Composable
+private fun EmptyAdminCard(message: String) {
+    Surface(
+        color = Surface850,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Zinc800),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400),
+            modifier = Modifier.padding(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun SmallActionButton(
+    text: String,
+    bg: Color,
+    fg: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall.copy(color = fg, fontSize = 10.5.sp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+        )
+    }
+}

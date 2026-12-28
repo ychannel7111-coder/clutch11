@@ -1,0 +1,6 @@
+{
+  "name": "Clutch11",
+  "description": "Play free BGMI Classic and TDM scrims, join with virtual coins, track live Room IDs, climb leaderboards, and redeem UC giveaways.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

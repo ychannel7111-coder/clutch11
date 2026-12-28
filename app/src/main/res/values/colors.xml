@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_orange">#FFFF5500</color>
+    <color name="brand_orange_hover">#FFFF6A1A</color>
+    <color name="surface_950">#FF070709</color>
+    <color name="surface_900">#FF0D0D11</color>
+    <color name="surface_850">#FF131319</color>
+    <color name="surface_800">#FF1A1A22</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

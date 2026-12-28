@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Clutch11</string>
+    <string name="tagline_esports">BGMI Esports</string>
+    <string name="hero_badge">Zero Deposit • Fair Play</string>
+    <string name="hero_title_line1">PLAY FREE.</string>
+    <string name="hero_title_line2">CLUTCH THE UC.</string>
+    <string name="hero_subtitle">Daily BGMI scrims with UC giveaways. Join with virtual coins, no deposits ever.</string>
+    <string name="daily_bonus_title">Daily Check-in Bonus</string>
+    <string name="disclaimer_footer">Independent community esports platform. Not affiliated with KRAFTON, Inc. No real-money gambling or entry deposits.</string>
+</resources>
