@@ -177,6 +177,7 @@ enum class AppTab(val label: String) {
     REWARDS("Rewards"),
     LEADERBOARD("Ranks"),
     PROFILE("Profile"),
+    TOOLS("Tools"),
     ADMIN("Admin")
 }
 

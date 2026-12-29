@@ -25,7 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.Lock
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +55,7 @@ import com.example.ui.components.StatusPill
 import com.example.ui.components.compactButtonPadding
 import com.example.ui.components.primaryBrandButtonColors
 import com.example.ui.components.statusColorTriple
+import com.example.utils.MatchNotificationHelper
 import com.example.ui.theme.BrandOrange
 import com.example.ui.theme.BrandOrangeDim
 import com.example.ui.theme.Emerald400
@@ -283,6 +289,63 @@ fun MyMatchesScreen(
                                             canCopy = match.roomPass.isNotBlank(),
                                             onCopy = { onCopy(match.roomPass, "Password") },
                                             modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    val context = LocalContext.current
+                                    Button(
+                                        onClick = {
+                                            if (match.roomId.isNotBlank()) {
+                                                onCopy(match.roomId, "Room ID")
+                                            }
+                                            MatchNotificationHelper.showRoomNotification(
+                                                context = context,
+                                                matchId = match.id,
+                                                matchTitle = match.title,
+                                                roomId = match.roomId,
+                                                roomPass = match.roomPass
+                                            )
+                                            val launchIntent = context.packageManager
+                                                .getLaunchIntentForPackage("com.pubg.imobile")
+                                            if (launchIntent != null) {
+                                                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                context.startActivity(launchIntent)
+                                            } else {
+                                                Toast.makeText(
+                                                    context,
+                                                    "BGMI app is phone par install nahi mila",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                                try {
+                                                    val storeIntent = Intent(
+                                                        Intent.ACTION_VIEW,
+                                                        Uri.parse("market://details?id=com.pubg.imobile")
+                                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    context.startActivity(storeIntent)
+                                                } catch (_: Exception) {
+                                                    // Ignore if no store handler exists.
+                                                }
+                                            }
+                                        },
+                                        colors = primaryBrandButtonColors(),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("open_bgmi_${match.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SportsEsports,
+                                            contentDescription = "Open BGMI",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = if (match.roomId.isNotBlank()) {
+                                                "OPEN BGMI (Copy Room ID)"
+                                            } else {
+                                                "OPEN BGMI"
+                                            },
+                                            style = MaterialTheme.typography.labelLarge
                                         )
                                     }
                                 }

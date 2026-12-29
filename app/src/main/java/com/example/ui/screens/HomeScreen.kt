@@ -31,6 +31,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,8 +48,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import com.example.utils.BgmiLauncher
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,6 +105,7 @@ fun HomeScreen(
     onOpenPro: () -> Unit,
     onToggleJoin: (MatchItem) -> Unit,
     onGoToMyMatches: () -> Unit,
+    onOpenTools: () -> Unit,
     onWatchLive: (MatchItem) -> Unit,
     onOpenPrizeBreakup: (MatchItem) -> Unit,
     onShareMatch: (MatchItem) -> Unit,
@@ -150,6 +155,34 @@ fun HomeScreen(
                 onOpenPro = onOpenPro,
                 onGoToMyMatches = onGoToMyMatches
             )
+        }
+
+        // Quick Launch BGMI & Pro Tools 2-col row
+        item {
+            val context = LocalContext.current
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                QuickEarnCard(
+                    title = "Play BGMI",
+                    subtitle = "1-Tap Launch",
+                    accent = BrandOrange,
+                    icon = Icons.Rounded.SportsEsports,
+                    onClick = { BgmiLauncher.openBgmi(context) },
+                    testTag = "home_launch_bgmi_card",
+                    modifier = Modifier.weight(1f)
+                )
+                QuickEarnCard(
+                    title = "Pro Tools",
+                    subtitle = "Sensi • Guns • Names",
+                    accent = Emerald400,
+                    icon = Icons.Rounded.Tune,
+                    onClick = onOpenTools,
+                    testTag = "home_open_tools_card",
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         // Daily Check-In Bonus Card

@@ -76,4 +76,22 @@ object MatchNotificationHelper {
             // Permission may have been revoked between check and notify.
         }
     }
+
+    fun showRoomNotification(
+        context: Context,
+        matchId: String,
+        matchTitle: String,
+        roomId: String,
+        roomPass: String
+    ) {
+        if (roomId.isBlank() && roomPass.isBlank()) return
+        val idText = roomId.ifBlank { "Pending" }
+        val passText = roomPass.ifBlank { "Pending" }
+        showAlert(
+            context = context,
+            notificationId = ("room_$matchId").hashCode(),
+            title = "BGMI Room • $matchTitle",
+            message = "Room ID: $idText  |  Pass: $passText"
+        )
+    }
 }

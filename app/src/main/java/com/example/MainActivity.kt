@@ -58,6 +58,7 @@ import com.example.ui.modals.ReferModal
 import com.example.ui.modals.ReportHackerModal
 import com.example.ui.modals.SubmitProofModal
 import com.example.ui.screens.AdminScreen
+import com.example.ui.screens.BgmiToolsScreen
 import com.example.ui.screens.CloudAuthScreen
 import com.example.ui.screens.ConnectingScreen
 import com.example.ui.screens.HomeScreen
@@ -231,6 +232,7 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                     onOpenPro = viewModel::openProModal,
                                     onToggleJoin = viewModel::requestJoinMatch,
                                     onGoToMyMatches = { viewModel.setActiveTab(AppTab.MY_MATCHES) },
+                                    onOpenTools = { viewModel.setActiveTab(AppTab.TOOLS) },
                                     onWatchLive = viewModel::openWatchLive,
                                     onOpenPrizeBreakup = viewModel::openPrizeModal,
                                     onShareMatch = { match ->
@@ -297,6 +299,13 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                     onOpenReport = { viewModel.openReportModal(ReportPreset()) },
                                     onOpenPrivacy = viewModel::openPrivacyModal,
                                     onLogout = viewModel::logout,
+                                    contentPadding = listPadding
+                                )
+
+                                AppTab.TOOLS -> BgmiToolsScreen(
+                                    defaultIgn = state.currentUser.ign,
+                                    onBack = { viewModel.setActiveTab(AppTab.HOME) },
+                                    onCopy = ::copyToClipboard,
                                     contentPadding = listPadding
                                 )
 
