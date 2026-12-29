@@ -403,7 +403,7 @@ private fun HeroBannerCard(
     onGoToMyMatches: () -> Unit
 ) {
     val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_clutch_hero_banner_1798490533455)
+        painterResource(R.drawable.img_gamer_hero_bg_1798568236840)
     } else null
 
     Surface(
@@ -414,24 +414,23 @@ private fun HeroBannerCard(
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             AsyncImage(
-                model = R.drawable.img_clutch_hero_banner_1798490533455,
-                contentDescription = "Clutch11 esports arena banner",
+                model = R.drawable.img_gamer_hero_bg_1798568236840,
+                contentDescription = "Gamer playing mobile game banner",
                 placeholder = previewPainter,
                 error = previewPainter,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .matchParentSize()
+                modifier = Modifier.matchParentSize()
             )
-            // Readability gradient overlay
+            // Readability gradient overlay — dark on left for text, clear on right for gamer silhouette
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
-                                Surface950.copy(alpha = 0.92f),
-                                Surface950.copy(alpha = 0.78f),
-                                Surface950.copy(alpha = 0.35f)
+                                Surface950.copy(alpha = 0.85f),
+                                Surface950.copy(alpha = 0.45f),
+                                Color.Transparent
                             )
                         )
                     )
