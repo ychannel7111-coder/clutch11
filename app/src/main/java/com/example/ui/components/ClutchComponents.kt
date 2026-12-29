@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,7 +71,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +82,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.AppTab
 import com.example.data.ToastMessage
 import com.example.data.ToastType
@@ -110,45 +114,12 @@ fun formatNumber(value: Int): String = NumberFormat.getNumberInstance(Locale.US)
 
 @Composable
 fun ClutchLogo(modifier: Modifier = Modifier.size(30.dp)) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val hex = Path().apply {
-            moveTo(w * 0.5f, h * 0.06f)
-            lineTo(w * 0.89f, h * 0.26f)
-            lineTo(w * 0.89f, h * 0.74f)
-            lineTo(w * 0.5f, h * 0.94f)
-            lineTo(w * 0.11f, h * 0.74f)
-            lineTo(w * 0.11f, h * 0.26f)
-            close()
-        }
-        drawPath(hex, color = Surface850)
-        drawPath(hex, color = BrandOrange, style = Stroke(width = w * 0.06f))
-
-        val leftBlade = Path().apply {
-            moveTo(w * 0.36f, h * 0.33f)
-            lineTo(w * 0.47f, h * 0.25f)
-            lineTo(w * 0.47f, h * 0.75f)
-            lineTo(w * 0.36f, h * 0.67f)
-            close()
-        }
-        drawPath(leftBlade, color = BrandOrange)
-
-        val rightBlade = Path().apply {
-            moveTo(w * 0.55f, h * 0.33f)
-            lineTo(w * 0.66f, h * 0.25f)
-            lineTo(w * 0.66f, h * 0.75f)
-            lineTo(w * 0.55f, h * 0.67f)
-            close()
-        }
-        drawPath(rightBlade, color = Color.White)
-
-        drawCircle(
-            color = BrandOrange,
-            radius = w * 0.06f,
-            center = Offset(w * 0.5f, h * 0.5f)
-        )
-    }
+    Image(
+        painter = painterResource(id = R.drawable.ic_clutch11_logo),
+        contentDescription = "Clutch11 Logo",
+        contentScale = ContentScale.Crop,
+        modifier = modifier.clip(RoundedCornerShape(8.dp))
+    )
 }
 
 @Composable

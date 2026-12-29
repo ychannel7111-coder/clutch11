@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.Share
@@ -84,6 +85,7 @@ fun ProfileScreen(
     onOpenPro: () -> Unit,
     onOpenRefer: () -> Unit,
     onOpenReport: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onLogout: () -> Unit,
     contentPadding: PaddingValues
 ) {
@@ -369,6 +371,19 @@ fun ProfileScreen(
                     testTag = "profile_admin_card"
                 )
             }
+        }
+
+        item {
+            ActionRowCard(
+                title = "Privacy Policy & Fair Play",
+                subtitle = "Rules, data use & account deletion info",
+                icon = Icons.Outlined.Policy,
+                accent = Zinc300,
+                bg = Surface850,
+                border = Zinc800,
+                onClick = onOpenPrivacy,
+                testTag = "profile_privacy_card"
+            )
         }
 
         item {

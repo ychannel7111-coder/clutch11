@@ -1,15 +1,20 @@
 package com.example
 
+import android.Manifest
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,8 +24,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +51,7 @@ import com.example.ui.modals.AdRewardModal
 import com.example.ui.modals.JoinSquadModal
 import com.example.ui.modals.LiveCastModal
 import com.example.ui.modals.NotificationsModal
+import com.example.ui.modals.PrivacyPolicyModal
 import com.example.ui.modals.PrizeBreakupModal
 import com.example.ui.modals.ProPaymentModal
 import com.example.ui.modals.ReferModal
@@ -50,15 +65,23 @@ import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.MyMatchesScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RewardsScreen
+import com.example.ui.theme.BrandOrange
 import com.example.ui.theme.Clutch11Theme
+import com.example.ui.theme.Surface850
 import com.example.ui.theme.Surface900
 import com.example.ui.theme.Surface950
+import com.example.utils.MatchNotificationHelper
+import com.example.utils.RewardedAdManager
+import com.example.utils.configureAppCheck
 import com.example.viewmodel.ClutchViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Must run before setContent, ViewModels, or any Firebase operation.
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
+        MatchNotificationHelper.ensureChannel(applicationContext)
         setContent {
             Clutch11Theme {
                 Clutch11App()
@@ -67,10 +90,40 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = context as? Activity
+    val adManager = remember(context) { RewardedAdManager(context.applicationContext) }
+    var askedNotifPermission by rememberSaveable { mutableStateOf(false) }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    LaunchedEffect(Unit) {
+        adManager.initialize()
+    }
+
+    LaunchedEffect(state.session != null) {
+        if (state.session != null && !askedNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!MatchNotificationHelper.hasNotificationPermission(context)) {
+                askedNotifPermission = true
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    fun triggerWatchAd() {
+        if (!viewModel.canWatchAd()) return
+        adManager.showAd(
+            activity = activity,
+            onRewardEarned = { viewModel.claimAdRewardFromSdk() },
+            onUnavailable = { viewModel.startWatchAd() }
+        )
+    }
 
     fun copyToClipboard(text: String, label: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -105,11 +158,12 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
             busy = state.authBusy,
             toast = state.toast,
             onLogin = viewModel::login,
-            onSignUp = viewModel::signUp
+            onSignUp = viewModel::signUp,
+            onOpenPrivacy = viewModel::openPrivacyModal
         )
         else -> {
-            // Back button on secondary tabs returns to Home
-            if (state.activeTab != AppTab.HOME && state.activeTab != AppTab.ADMIN) {
+            // Back button on secondary tabs (including Admin) returns to Home
+            if (state.activeTab != AppTab.HOME) {
                 BackHandler { viewModel.setActiveTab(AppTab.HOME) }
             }
 
@@ -145,7 +199,22 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                         bottom = 24.dp
                     )
 
-                    Box(modifier = Modifier.weight(1f)) {
+                    val pullState = rememberPullToRefreshState()
+                    PullToRefreshBox(
+                        isRefreshing = state.isRefreshing,
+                        onRefresh = viewModel::manualRefresh,
+                        state = pullState,
+                        indicator = {
+                            PullToRefreshDefaults.Indicator(
+                                state = pullState,
+                                isRefreshing = state.isRefreshing,
+                                containerColor = Surface850,
+                                color = BrandOrange,
+                                modifier = Modifier.align(Alignment.TopCenter)
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Crossfade(targetState = state.activeTab, label = "tab_crossfade") { tab ->
                             when (tab) {
                                 AppTab.HOME -> HomeScreen(
@@ -157,7 +226,7 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                     hasClaimedToday = state.hasClaimedToday,
                                     onModeFilterChange = viewModel::setModeFilter,
                                     onDailyCheckIn = viewModel::claimDailyCheckIn,
-                                    onWatchAd = viewModel::startWatchAd,
+                                    onWatchAd = ::triggerWatchAd,
                                     onOpenRefer = viewModel::openReferModal,
                                     onOpenPro = viewModel::openProModal,
                                     onToggleJoin = viewModel::requestJoinMatch,
@@ -193,7 +262,7 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                         it.userId == state.currentUser.id
                                     },
                                     onRedeem = viewModel::redeemUcPack,
-                                    onWatchAd = viewModel::startWatchAd,
+                                    onWatchAd = ::triggerWatchAd,
                                     onOpenRefer = viewModel::openReferModal,
                                     contentPadding = listPadding
                                 )
@@ -226,6 +295,7 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                     onOpenPro = viewModel::openProModal,
                                     onOpenRefer = viewModel::openReferModal,
                                     onOpenReport = { viewModel.openReportModal(ReportPreset()) },
+                                    onOpenPrivacy = viewModel::openPrivacyModal,
                                     onLogout = viewModel::logout,
                                     contentPadding = listPadding
                                 )
@@ -243,6 +313,9 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                     onDismissReport = viewModel::adminDismissReport,
                                     onAdjustUser = viewModel::adminAdjustUser,
                                     onUpdateEconomy = viewModel::adminUpdateEconomy,
+                                    adminAiCheckingKey = state.adminAiCheckingKey,
+                                    adminAiResults = state.adminAiResults,
+                                    onAiCheckProof = viewModel::adminRunScreenshotAiCheck,
                                     contentPadding = listPadding
                                 )
                             }
@@ -282,7 +355,12 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                 SubmitProofModal(
                     existingTeam = match.joinedTeams[state.currentUser.id],
                     uploading = state.proofUploading,
+                    aiChecking = state.aiChecking,
+                    aiCheckResult = state.aiCheckResult,
                     onPickUri = viewModel::compressProofUri,
+                    onRunAiCheck = { shot, r, k ->
+                        viewModel.runScreenshotAiCheck(shot, r, k, match.mode)
+                    },
                     onClose = { viewModel.openProofModal(null) },
                     onSubmit = { rank, kills, shot ->
                         viewModel.submitMatchProof(match.id, rank, kills, shot)
@@ -353,5 +431,9 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                 )
             }
         }
+    }
+
+    if (state.privacyModalOpen) {
+        PrivacyPolicyModal(onClose = viewModel::closePrivacyModal)
     }
 }

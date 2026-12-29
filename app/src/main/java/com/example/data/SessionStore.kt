@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.firstOrNull
 
@@ -13,6 +14,7 @@ class SessionStore(private val context: Context) {
     private val keyRefreshToken = stringPreferencesKey("refresh_token")
     private val keyUserId = stringPreferencesKey("user_id")
     private val keyEmail = stringPreferencesKey("email")
+    private val keySeenAlertIds = stringSetPreferencesKey("seen_alert_ids")
 
     suspend fun saveSession(session: AuthSession) {
         context.clutchDataStore.edit { prefs ->
@@ -34,7 +36,24 @@ class SessionStore(private val context: Context) {
         } else null
     }
 
+    suspend fun loadSeenAlertIds(): Set<String> {
+        val prefs = context.clutchDataStore.data.firstOrNull() ?: return emptySet()
+        return prefs[keySeenAlertIds] ?: emptySet()
+    }
+
+    suspend fun saveSeenAlertIds(ids: Set<String>) {
+        val capped = if (ids.size > 120) ids.toList().takeLast(120).toSet() else ids
+        context.clutchDataStore.edit { prefs ->
+            prefs[keySeenAlertIds] = capped
+        }
+    }
+
     suspend fun clearSession() {
-        context.clutchDataStore.edit { it.clear() }
+        context.clutchDataStore.edit { prefs ->
+            val seen = prefs[keySeenAlertIds]
+            prefs.clear()
+            if (!seen.isNullOrEmpty()) prefs[keySeenAlertIds] = seen
+        }
     }
 }
+

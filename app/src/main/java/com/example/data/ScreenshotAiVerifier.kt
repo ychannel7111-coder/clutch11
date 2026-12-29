@@ -1,0 +1,212 @@
+package com.example.data
+
+import android.util.Log
+import com.example.util.ImageUtils
+import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+
+private const val TAG = "ScreenshotAiVerifier"
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
+
+enum class AiVerdict {
+    MATCH_VERIFIED,
+    MISMATCH,
+    SUSPICIOUS,
+    NOT_BGMI_RESULT,
+    ERROR
+}
+
+data class AiVerificationResult(
+    val detectedRank: String,
+    val detectedKills: String,
+    val isAuthentic: Boolean,
+    val matchesClaim: Boolean,
+    val verdict: AiVerdict,
+    val statusLabel: String,
+    val summary: String
+)
+
+interface ScreenshotAiVerifier {
+    suspend fun verifyScreenshot(
+        screenshotDataUrl: String,
+        claimedRank: String,
+        claimedKills: String,
+        matchMode: String
+    ): AiVerificationResult
+}
+
+/**
+ * Real multimodal BGMI result screenshot verifier powered by Firebase AI Logic (Gemini Vision).
+ * Uses gemini-4-hydrogen (LOW) with automatic transient failover to gemini-3.5-flash-lite (MINIMAL).
+ */
+class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
+
+    private val resultSchema = Schema.obj(
+        properties = mapOf(
+            "detectedRank" to Schema.string(description = "Exact rank shown on screenshot like #1, #2, VICTORY, DEFEAT, or UNKNOWN"),
+            "detectedKills" to Schema.string(description = "Exact kills or finishes count visible for the player/team as digits, or UNKNOWN"),
+            "isAuthentic" to Schema.boolean(description = "True if this appears to be a genuine unedited BGMI match result screen"),
+            "matchesClaim" to Schema.boolean(description = "True if the visible rank and kills reasonably match the player's claim"),
+            "verdict" to Schema.enumeration(
+                values = listOf("MATCH_VERIFIED", "MISMATCH", "SUSPICIOUS", "NOT_BGMI_RESULT"),
+                description = "Overall verification verdict"
+            ),
+            "summary" to Schema.string(description = "Short 1-2 sentence explanation in simple English for the player/admin")
+        )
+    )
+
+    private val systemPrompt = content {
+        text(
+            "You are Clutch11's strict esports referee AI. Inspect BGMI (Battlegrounds Mobile India) match end-screen screenshots carefully. " +
+                "Detect the player's/squad's Rank (or VICTORY/DEFEAT for TDM) and Kills/Finishes count. " +
+                "Flag screenshots that are not BGMI result screens, are blurry/cropped to hide numbers, or look visibly edited/tampered. " +
+                "Compare detected values strictly against the player's claimed Rank and Finishes."
+        )
+    }
+
+    private fun buildConfig(level: ThinkingLevel) = generationConfig {
+        responseMimeType = "application/json"
+        responseSchema = resultSchema
+        maxOutputTokens = 4096
+        thinkingConfig = thinkingConfig {
+            thinkingLevel = level
+        }
+    }
+
+    private val primaryModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-4-hydrogen",
+            generationConfig = buildConfig(ThinkingLevel.LOW),
+            systemInstruction = systemPrompt
+        )
+    }
+
+    private val fallbackModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = buildConfig(ThinkingLevel.MINIMAL),
+            systemInstruction = systemPrompt
+        )
+    }
+
+    private fun isTransientAiFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is ServerException) {
+            val message = e.message.orEmpty().lowercase()
+            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+                return false
+            }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
+        }
+        return false
+    }
+
+    private suspend fun <T> runWithFallback(block: suspend (GenerativeModel) -> T): T {
+        try {
+            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryModel) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Primary Gemini model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) throw e
+            Log.w(TAG, "Primary Gemini model hit transient error; falling back", e)
+        }
+        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
+    }
+
+    override suspend fun verifyScreenshot(
+        screenshotDataUrl: String,
+        claimedRank: String,
+        claimedKills: String,
+        matchMode: String
+    ): AiVerificationResult {
+        val bitmap = ImageUtils.decodeDataUrlBitmap(screenshotDataUrl)
+            ?: throw IllegalArgumentException("Could not decode the uploaded screenshot image.")
+
+        val safeRank = claimedRank.ifBlank { "not specified" }
+        val safeKills = claimedKills.ifBlank { "not specified" }
+
+        val prompt = content {
+            image(bitmap)
+            text(
+                "Match mode: $matchMode. " +
+                    "Player claimed Rank: $safeRank, Finishes/Kills: $safeKills. " +
+                    "Verify whether this screenshot is an authentic BGMI result screen matching the claim."
+            )
+        }
+
+        val jsonText = runWithFallback { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    buffer.append(delta)
+                }
+            }
+            buffer.toString()
+        }
+
+        if (jsonText.isBlank()) {
+            throw IllegalStateException("Gemini Vision returned an empty response.")
+        }
+
+        val json = JSONObject(jsonText)
+        val verdictStr = json.optString("verdict", "SUSPICIOUS")
+        val verdict = when (verdictStr) {
+            "MATCH_VERIFIED" -> AiVerdict.MATCH_VERIFIED
+            "MISMATCH" -> AiVerdict.MISMATCH
+            "NOT_BGMI_RESULT" -> AiVerdict.NOT_BGMI_RESULT
+            else -> AiVerdict.SUSPICIOUS
+        }
+        val statusLabel = when (verdict) {
+            AiVerdict.MATCH_VERIFIED -> "AI VERIFIED ✓"
+            AiVerdict.MISMATCH -> "MISMATCH ⚠"
+            AiVerdict.NOT_BGMI_RESULT -> "NOT BGMI RESULT ✕"
+            AiVerdict.SUSPICIOUS -> "NEEDS REVIEW ⚠"
+            AiVerdict.ERROR -> "CHECK FAILED"
+        }
+
+        return AiVerificationResult(
+            detectedRank = json.optString("detectedRank", "UNKNOWN"),
+            detectedKills = json.optString("detectedKills", "UNKNOWN"),
+            isAuthentic = json.optBoolean("isAuthentic", false),
+            matchesClaim = json.optBoolean("matchesClaim", false),
+            verdict = verdict,
+            statusLabel = statusLabel,
+            summary = json.optString("summary", "Inspection complete.")
+        )
+    }
+}

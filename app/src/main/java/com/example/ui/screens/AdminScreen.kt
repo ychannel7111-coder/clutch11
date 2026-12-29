@@ -75,6 +75,8 @@ import com.example.ui.theme.Zinc300
 import com.example.ui.theme.Zinc400
 import com.example.ui.theme.Zinc700
 import com.example.ui.theme.Zinc800
+import com.example.data.AiVerdict
+import com.example.data.AiVerificationResult
 import com.example.util.ImageUtils
 import kotlin.math.roundToInt
 
@@ -92,6 +94,9 @@ fun AdminScreen(
     onDismissReport: (reportId: String) -> Unit,
     onAdjustUser: (userId: String, coinDelta: Int, winDelta: Int, togglePro: Boolean, toggleBan: Boolean) -> Unit,
     onUpdateEconomy: (EconomyConfig) -> Unit,
+    adminAiCheckingKey: String? = null,
+    adminAiResults: Map<String, AiVerificationResult> = emptyMap(),
+    onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit = { _, _, _, _, _, _ -> },
     contentPadding: PaddingValues
 ) {
     BackHandler(onBack = onBack)
@@ -440,7 +445,10 @@ fun AdminScreen(
                         users = db.users,
                         onUpdate = onUpdateMatch,
                         onDelete = onDeleteMatch,
-                        onVerifyWinner = onVerifyWinner
+                        onVerifyWinner = onVerifyWinner,
+                        adminAiCheckingKey = adminAiCheckingKey,
+                        adminAiResults = adminAiResults,
+                        onAiCheckProof = onAiCheckProof
                     )
                 }
             }
@@ -651,7 +659,10 @@ private fun AdminMatchRow(
     users: List<UserProfile>,
     onUpdate: (matchId: String, status: String, roomId: String, roomPass: String) -> Unit,
     onDelete: (matchId: String) -> Unit,
-    onVerifyWinner: (matchId: String, userId: String, bonus: Int) -> Unit
+    onVerifyWinner: (matchId: String, userId: String, bonus: Int) -> Unit,
+    adminAiCheckingKey: String?,
+    adminAiResults: Map<String, AiVerificationResult>,
+    onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit
 ) {
     var status by remember(match.status) { mutableStateOf(match.status) }
     var roomId by remember(match.roomId) { mutableStateOf(match.roomId) }
@@ -789,6 +800,52 @@ private fun AdminMatchRow(
                                                 .height(120.dp)
                                                 .clip(RoundedCornerShape(8.dp))
                                         )
+                                        val aiKey = "${match.id}_$uid"
+                                        val aiResult = adminAiResults[aiKey]
+                                        val isChecking = adminAiCheckingKey == aiKey
+                                        SmallActionButton(
+                                            text = if (isChecking) "AI Checking..." else "AI Check Proof",
+                                            bg = Surface800,
+                                            fg = BrandOrange
+                                        ) {
+                                            if (!isChecking) {
+                                                onAiCheckProof(
+                                                    match.id,
+                                                    uid,
+                                                    team?.screenshot.orEmpty(),
+                                                    team?.rank.orEmpty(),
+                                                    team?.kills.orEmpty(),
+                                                    match.mode
+                                                )
+                                            }
+                                        }
+                                        if (aiResult != null) {
+                                            val accent = when (aiResult.verdict) {
+                                                AiVerdict.MATCH_VERIFIED -> Emerald400
+                                                AiVerdict.MISMATCH, AiVerdict.SUSPICIOUS -> Amber400
+                                                AiVerdict.NOT_BGMI_RESULT, AiVerdict.ERROR -> Red400
+                                            }
+                                            Surface(
+                                                color = accent.copy(alpha = 0.12f),
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "${aiResult.statusLabel} • Rank ${aiResult.detectedRank} • ${aiResult.detectedKills} Kills",
+                                                        style = MaterialTheme.typography.labelSmall.copy(color = accent)
+                                                    )
+                                                    Text(
+                                                        text = aiResult.summary,
+                                                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

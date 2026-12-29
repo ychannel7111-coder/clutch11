@@ -43,6 +43,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,6 +69,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.data.AiVerdict
+import com.example.data.AiVerificationResult
 import com.example.data.AppNotification
 import com.example.data.ClutchConfig
 import com.example.data.JoinedTeam
@@ -215,7 +218,10 @@ fun JoinSquadModal(
 fun SubmitProofModal(
     existingTeam: JoinedTeam?,
     uploading: Boolean,
+    aiChecking: Boolean = false,
+    aiCheckResult: AiVerificationResult? = null,
     onPickUri: (Uri, onResult: (String?) -> Unit) -> Unit,
+    onRunAiCheck: (screenshot: String, rank: String, kills: String) -> Unit = { _, _, _ -> },
     onClose: () -> Unit,
     onSubmit: (rank: String, kills: String, screenshot: String?) -> Unit
 ) {
@@ -324,6 +330,52 @@ fun SubmitProofModal(
                             Text(
                                 text = if (uploading) "Compressing..." else "Tap to Upload Screenshot",
                                 style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
+                            )
+                        }
+                    }
+                }
+
+                if (!screenshot.isNullOrBlank()) {
+                    OutlinedButton(
+                        onClick = { onRunAiCheck(screenshot.orEmpty(), rank, kills) },
+                        enabled = !aiChecking && !uploading,
+                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("proof_ai_check_button")
+                    ) {
+                        Text(
+                            text = if (aiChecking) "GEMINI VISION ANALYZING..." else "AI VERIFY SCREENSHOT (GEMINI)",
+                            style = MaterialTheme.typography.labelLarge.copy(color = BrandOrange)
+                        )
+                    }
+                }
+
+                if (aiCheckResult != null) {
+                    val accent = when (aiCheckResult.verdict) {
+                        AiVerdict.MATCH_VERIFIED -> Emerald400
+                        AiVerdict.MISMATCH, AiVerdict.SUSPICIOUS -> Amber400
+                        AiVerdict.NOT_BGMI_RESULT, AiVerdict.ERROR -> Red400
+                    }
+                    Surface(
+                        color = accent.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "${aiCheckResult.statusLabel} • Rank ${aiCheckResult.detectedRank} • ${aiCheckResult.detectedKills} Kills",
+                                style = MaterialTheme.typography.labelMedium.copy(color = accent)
+                            )
+                            Text(
+                                text = aiCheckResult.summary,
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
                             )
                         }
                     }

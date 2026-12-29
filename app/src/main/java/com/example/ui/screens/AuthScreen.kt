@@ -92,7 +92,8 @@ fun CloudAuthScreen(
     busy: Boolean,
     toast: ToastMessage?,
     onLogin: (email: String, password: String) -> Unit,
-    onSignUp: (email: String, password: String, ign: String, playerId: String, onDone: () -> Unit) -> Unit
+    onSignUp: (email: String, password: String, ign: String, playerId: String, onDone: () -> Unit) -> Unit,
+    onOpenPrivacy: () -> Unit = {}
 ) {
     var isSignup by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
@@ -242,6 +243,16 @@ fun CloudAuthScreen(
                         Text(
                             text = if (isSignup) "Already have an account? Login" else "New player? Create Free Account",
                             style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400)
+                        )
+                    }
+
+                    TextButton(
+                        onClick = onOpenPrivacy,
+                        modifier = Modifier.testTag("auth_privacy_button")
+                    ) {
+                        Text(
+                            text = "Privacy Policy & Fair Play Rules",
+                            style = MaterialTheme.typography.bodySmall.copy(color = BrandOrange)
                         )
                     }
                 }

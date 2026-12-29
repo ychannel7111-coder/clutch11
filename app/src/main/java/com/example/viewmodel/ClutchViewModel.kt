@@ -4,13 +4,17 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AiVerdict
+import com.example.data.AiVerificationResult
 import com.example.data.AppTab
 import com.example.data.AuthSession
 import com.example.data.ClutchDb
 import com.example.data.EconomyConfig
+import com.example.data.FirebaseAiScreenshotVerifier
 import com.example.data.MatchItem
 import com.example.data.NewMatchDraft
 import com.example.data.ReportPreset
+import com.example.data.ScreenshotAiVerifier
 import com.example.data.SessionStore
 import com.example.data.SignUpOutcome
 import com.example.data.SupabaseRepository
@@ -21,7 +25,11 @@ import com.example.data.UserProfile
 import com.example.data.buildPrizeBreakup
 import com.example.data.getTodayIST
 import com.example.util.ImageUtils
+import com.example.utils.MatchNotificationHelper
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,7 +62,12 @@ data class ClutchUiState(
     val proModalOpen: Boolean = false,
     val referModalOpen: Boolean = false,
     val notifModalOpen: Boolean = false,
-    val proofUploading: Boolean = false
+    val privacyModalOpen: Boolean = false,
+    val proofUploading: Boolean = false,
+    val aiChecking: Boolean = false,
+    val aiCheckResult: AiVerificationResult? = null,
+    val adminAiCheckingKey: String? = null,
+    val adminAiResults: Map<String, AiVerificationResult> = emptyMap()
 ) {
     val currentUser: UserProfile
         get() = db.users.find { it.id == db.currentUserId } ?: UserProfile(
@@ -92,6 +105,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
 
     private val repo = SupabaseRepository()
     private val sessionStore = SessionStore(application.applicationContext)
+    private val aiVerifier: ScreenshotAiVerifier = FirebaseAiScreenshotVerifier()
 
     private val _uiState = MutableStateFlow(ClutchUiState())
     val uiState: StateFlow<ClutchUiState> = _uiState.asStateFlow()
@@ -99,6 +113,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     private var toastJob: Job? = null
     private var adTimerJob: Job? = null
     private var syncJob: Job? = null
+    private var seenAlertIds: MutableSet<String> = mutableSetOf()
+    private var alertsSeeded: Boolean = false
 
     init {
         restoreSession()
@@ -146,6 +162,49 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         val result = repo.fetchAllData(session)
         result.onSuccess { db ->
+            val appCtx = getApplication<Application>().applicationContext
+            if (!alertsSeeded) {
+                seenAlertIds = sessionStore.loadSeenAlertIds().toMutableSet()
+                // Seed existing alerts silently on initial open so login never spams old notifications.
+                db.notifications.forEach { seenAlertIds.add("n_${it.id}") }
+                db.matches.filter {
+                    it.status.equals("LIVE", ignoreCase = true) && it.joinedUserIds.contains(db.currentUserId)
+                }.forEach { seenAlertIds.add("live_${it.id}") }
+                sessionStore.saveSeenAlertIds(seenAlertIds)
+                alertsSeeded = true
+            } else {
+                var changed = false
+                db.matches.filter {
+                    it.status.equals("LIVE", ignoreCase = true) && it.joinedUserIds.contains(db.currentUserId)
+                }.forEach { match ->
+                    val key = "live_${match.id}"
+                    if (seenAlertIds.add(key)) {
+                        changed = true
+                        MatchNotificationHelper.showAlert(
+                            appCtx,
+                            key.hashCode(),
+                            "${match.title} is LIVE!",
+                            if (match.roomId.isNotBlank()) "Room ID: ${match.roomId} • Open Clutch11 to join!" else "Open Clutch11 to check Room ID & Password."
+                        )
+                    }
+                }
+                db.notifications.forEach { notif ->
+                    val key = "n_${notif.id}"
+                    if (seenAlertIds.add(key)) {
+                        changed = true
+                        MatchNotificationHelper.showAlert(
+                            appCtx,
+                            key.hashCode(),
+                            notif.title,
+                            notif.body
+                        )
+                    }
+                }
+                if (changed) {
+                    sessionStore.saveSeenAlertIds(seenAlertIds)
+                }
+            }
+
             _uiState.update { state ->
                 val readIds = state.db.notifications.filter { it.read }.map { it.id }.toSet()
                 val mergedNotifs = db.notifications.map { n ->
@@ -279,7 +338,101 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun openWatchLive(match: MatchItem?) = _uiState.update { it.copy(watchLiveMatch = match) }
     fun openPrizeModal(match: MatchItem?) = _uiState.update { it.copy(prizeModalMatch = match) }
     fun openJoinModal(match: MatchItem?) = _uiState.update { it.copy(joinModalMatch = match) }
-    fun openProofModal(match: MatchItem?) = _uiState.update { it.copy(proofModalMatch = match) }
+    fun openProofModal(match: MatchItem?) = _uiState.update {
+        it.copy(proofModalMatch = match, aiCheckResult = null, aiChecking = false)
+    }
+
+    fun runScreenshotAiCheck(
+        screenshotDataUrl: String,
+        claimedRank: String,
+        claimedKills: String,
+        matchMode: String
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(aiChecking = true, aiCheckResult = null) }
+            try {
+                val result = aiVerifier.verifyScreenshot(
+                    screenshotDataUrl = screenshotDataUrl,
+                    claimedRank = claimedRank,
+                    claimedKills = claimedKills,
+                    matchMode = matchMode
+                )
+                _uiState.update { it.copy(aiChecking = false, aiCheckResult = result) }
+            } catch (e: TimeoutCancellationException) {
+                Log.e("ClutchViewModel", "Gemini Vision check timed out", e)
+                _uiState.update {
+                    it.copy(
+                        aiChecking = false,
+                        aiCheckResult = AiVerificationResult(
+                            detectedRank = "—",
+                            detectedKills = "—",
+                            isAuthentic = false,
+                            matchesClaim = false,
+                            verdict = AiVerdict.ERROR,
+                            statusLabel = "TIMED OUT",
+                            summary = "AI check timed out. Please try again."
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ClutchViewModel", "Gemini Vision check failed", e)
+                _uiState.update {
+                    it.copy(
+                        aiChecking = false,
+                        aiCheckResult = AiVerificationResult(
+                            detectedRank = "—",
+                            detectedKills = "—",
+                            isAuthentic = false,
+                            matchesClaim = false,
+                            verdict = AiVerdict.ERROR,
+                            statusLabel = "AI ERROR",
+                            summary = e.localizedMessage ?: "Failed to inspect screenshot with Gemini Vision."
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun adminRunScreenshotAiCheck(
+        matchId: String,
+        userId: String,
+        screenshotDataUrl: String,
+        claimedRank: String,
+        claimedKills: String,
+        matchMode: String
+    ) {
+        val key = "${matchId}_$userId"
+        viewModelScope.launch {
+            _uiState.update { it.copy(adminAiCheckingKey = key) }
+            try {
+                val result = aiVerifier.verifyScreenshot(
+                    screenshotDataUrl = screenshotDataUrl,
+                    claimedRank = claimedRank,
+                    claimedKills = claimedKills,
+                    matchMode = matchMode
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        adminAiCheckingKey = if (state.adminAiCheckingKey == key) null else state.adminAiCheckingKey,
+                        adminAiResults = state.adminAiResults + (key to result)
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e("ClutchViewModel", "Admin AI screenshot check timed out", e)
+                _uiState.update { it.copy(adminAiCheckingKey = null) }
+                showToast("AI screenshot check timed out. Please retry.", ToastType.ERROR)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ClutchViewModel", "Admin AI screenshot check failed", e)
+                _uiState.update { it.copy(adminAiCheckingKey = null) }
+                showToast(e.localizedMessage ?: "AI check failed.", ToastType.ERROR)
+            }
+        }
+    }
     fun openReportModal(preset: ReportPreset = ReportPreset()) =
         _uiState.update { it.copy(reportModalOpen = true, reportPreset = preset) }
     fun closeReportModal() = _uiState.update { it.copy(reportModalOpen = false) }
@@ -300,6 +453,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun closeNotifications() = _uiState.update { it.copy(notifModalOpen = false) }
+    fun openPrivacyModal() = _uiState.update { it.copy(privacyModalOpen = true) }
+    fun closePrivacyModal() = _uiState.update { it.copy(privacyModalOpen = false) }
 
     // Daily & Ad Rewards
     fun claimDailyCheckIn() {
@@ -315,18 +470,23 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun startWatchAd() {
+    fun canWatchAd(): Boolean {
         val state = _uiState.value
         if (state.isSelfBanned) {
             showToast("Account banned.", ToastType.ERROR)
-            return
+            return false
         }
         val today = getTodayIST()
         val adsDone = if (state.db.economy.lastAdDate == today) state.db.economy.adsWatchedTodayBySelf else 0
         if (adsDone >= state.db.economy.maxAdsPerDay) {
             showToast("Daily limit (${state.db.economy.maxAdsPerDay} Ads) reached!", ToastType.INFO)
-            return
+            return false
         }
+        return true
+    }
+
+    fun startWatchAd() {
+        if (!canWatchAd()) return
         _uiState.update { it.copy(adModalOpen = true, adTimer = 5) }
         adTimerJob?.cancel()
         adTimerJob = viewModelScope.launch {
@@ -345,8 +505,12 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun claimAdReward() {
         val state = _uiState.value
         if (state.adTimer > 0) return
-        val s = state.session ?: return
         closeAdModal()
+        claimAdRewardFromSdk()
+    }
+
+    fun claimAdRewardFromSdk() {
+        val s = _uiState.value.session ?: return
         viewModelScope.launch {
             val res = repo.callRpc(s.accessToken, "claim_ad_reward")
             if (!res.ok) {

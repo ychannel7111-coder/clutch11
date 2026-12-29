@@ -186,19 +186,24 @@ fun HomeScreen(
                             ) {
                                 Text(
                                     text = "Daily Check-in Bonus",
-                                    style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                                    style = MaterialTheme.typography.titleMedium.copy(color = Color.White),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Box(
                                     modifier = Modifier
                                         .background(BrandOrangeDim, RoundedCornerShape(50))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
                                         text = "+50 COINS",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             color = BrandOrange,
                                             fontSize = 9.5.sp
-                                        )
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -257,7 +262,7 @@ fun HomeScreen(
                 )
                 QuickEarnCard(
                     title = "Refer Squad",
-                    subtitle = "+100 Coins / Friend",
+                    subtitle = "+100 / Friend",
                     accent = Emerald400,
                     icon = Icons.Rounded.Share,
                     onClick = onOpenRefer,
