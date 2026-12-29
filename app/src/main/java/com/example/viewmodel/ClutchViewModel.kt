@@ -910,6 +910,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 .put("latestVersionName", updated.latestVersionName)
                 .put("updateUrl", updated.updateUrl)
                 .put("updateMessage", updated.updateMessage)
+                .put("partnerOfferTitle", updated.partnerOfferTitle)
+                .put("partnerOfferUrl", updated.partnerOfferUrl)
             val res = repo.callRpc(s.accessToken, "admin_update_economy", JSONObject().put("p_economy", ecoJson))
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Save failed." }, ToastType.ERROR)

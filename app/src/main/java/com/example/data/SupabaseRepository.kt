@@ -334,7 +334,9 @@ class SupabaseRepository {
                 latestVersionCode = ecoJson?.optInt("latestVersionCode", 0) ?: 0,
                 latestVersionName = ecoJson?.optString("latestVersionName", "") ?: "",
                 updateUrl = ecoJson?.optString("updateUrl", "") ?: "",
-                updateMessage = ecoJson?.optString("updateMessage", "") ?: ""
+                updateMessage = ecoJson?.optString("updateMessage", "") ?: "",
+                partnerOfferTitle = ecoJson?.optString("partnerOfferTitle", "") ?: "",
+                partnerOfferUrl = ecoJson?.optString("partnerOfferUrl", "") ?: ""
             )
 
             val ucPacks = buildList {

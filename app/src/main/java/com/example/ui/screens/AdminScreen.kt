@@ -427,6 +427,73 @@ fun AdminScreen(
                         }
                     }
                 }
+
+                item {
+                    var offerTitleInput by remember(db.economy.partnerOfferTitle) {
+                        mutableStateOf(db.economy.partnerOfferTitle)
+                    }
+                    var offerUrlInput by remember(db.economy.partnerOfferUrl) {
+                        mutableStateOf(db.economy.partnerOfferUrl)
+                    }
+
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "PARTNER / AFFILIATE OFFER",
+                                style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "Apna Amazon / EarnKaro / Sponsor link daalo — Rewards tab mein turant live dikhega aur commission aapka hoga.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            OutlinedTextField(
+                                value = offerTitleInput,
+                                onValueChange = { offerTitleInput = it },
+                                label = { Text("Offer Title") },
+                                placeholder = { Text("Best Gaming Cooler - 40% Off") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = offerUrlInput,
+                                onValueChange = { offerUrlInput = it },
+                                label = { Text("Offer / Affiliate Link (https://...)") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    onUpdateEconomy(
+                                        db.economy.copy(
+                                            partnerOfferTitle = offerTitleInput.trim(),
+                                            partnerOfferUrl = offerUrlInput.trim()
+                                        )
+                                    )
+                                },
+                                colors = primaryBrandButtonColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_save_partner_button")
+                            ) {
+                                Text("SAVE PARTNER OFFER", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
             }
 
             "matches" -> {

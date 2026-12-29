@@ -265,9 +265,13 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                     rewardRequests = state.db.rewardRequests.filter {
                                         it.userId == state.currentUser.id
                                     },
+                                    proPriceINR = state.db.economy.proPriceINR,
+                                    partnerOfferTitle = state.db.economy.partnerOfferTitle,
+                                    partnerOfferUrl = state.db.economy.partnerOfferUrl,
                                     onRedeem = viewModel::redeemUcPack,
                                     onWatchAd = ::triggerWatchAd,
                                     onOpenRefer = viewModel::openReferModal,
+                                    onOpenPro = viewModel::openProModal,
                                     contentPadding = listPadding
                                 )
 

@@ -20,8 +20,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,8 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -59,6 +68,8 @@ import com.example.ui.theme.BrandOrange
 import com.example.ui.theme.BrandOrangeDim
 import com.example.ui.theme.Emerald400
 import com.example.ui.theme.Emerald500
+import com.example.ui.theme.Purple300
+import com.example.ui.theme.Purple500
 import com.example.ui.theme.Surface800
 import com.example.ui.theme.Surface850
 import com.example.ui.theme.Zinc300
@@ -66,17 +77,69 @@ import com.example.ui.theme.Zinc400
 import com.example.ui.theme.Zinc500
 import com.example.ui.theme.Zinc700
 import com.example.ui.theme.Zinc800
+import com.example.utils.AppUpdateHelper
+
+private data class GearDeal(
+    val title: String,
+    val priceHint: String,
+    val subtitle: String,
+    val url: String
+)
+
+private val DEFAULT_GEAR_DEALS = listOf(
+    GearDeal(
+        title = "Finger Sleeves",
+        priceHint = "Under ₹149",
+        subtitle = "Zero-sweat smooth aim",
+        url = "https://www.amazon.in/s?k=bgmi+gaming+finger+sleeves"
+    ),
+    GearDeal(
+        title = "Mobile Cooler",
+        priceHint = "Under ₹599",
+        subtitle = "Zero lag / frame drop",
+        url = "https://www.amazon.in/s?k=mobile+gaming+cooling+fan"
+    ),
+    GearDeal(
+        title = "L1/R1 Triggers",
+        priceHint = "Under ₹249",
+        subtitle = "Instant 4-finger spray",
+        url = "https://www.amazon.in/s?k=bgmi+mobile+gaming+triggers"
+    ),
+    GearDeal(
+        title = "Gaming Earphones",
+        priceHint = "Under ₹399",
+        subtitle = "Clear enemy footsteps",
+        url = "https://www.amazon.in/s?k=wired+gaming+earphones+low+latency"
+    )
+)
 
 @Composable
 fun RewardsScreen(
     currentUser: UserProfile,
     ucPacks: List<UcPack>,
     rewardRequests: List<RewardRequest>,
+    proPriceINR: Int,
+    partnerOfferTitle: String,
+    partnerOfferUrl: String,
     onRedeem: (pack: UcPack, playerId: String, onSuccess: () -> Unit) -> Unit,
     onWatchAd: () -> Unit,
     onOpenRefer: () -> Unit,
+    onOpenPro: () -> Unit,
     contentPadding: PaddingValues
 ) {
+    val context = LocalContext.current
+    val openSafeUrl: (String) -> Unit = { url ->
+        if (AppUpdateHelper.isValidHttpsUrl(url)) {
+            try {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(url.trim()))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+                // Ignore if no browser handler is installed.
+            }
+        }
+    }
     var selectedPack by remember { mutableStateOf<UcPack?>(null) }
     var playerIdInput by remember { mutableStateOf(currentUser.playerId) }
 
@@ -194,6 +257,213 @@ fun RewardsScreen(
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+        }
+
+        // PRO Membership Pass (Zero UC payout cost, high recurring value)
+        item {
+            Surface(
+                color = Surface850,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Purple500.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenPro)
+                    .testTag("rewards_pro_pass_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .background(Brush.horizontalGradient(listOf(Purple500.copy(alpha = 0.16f), Surface850)))
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(Purple500.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = "PRO Pass",
+                            tint = Purple300,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (currentUser.isPro) "PRO PASS ACTIVE" else "CLUTCH11 PRO PASS",
+                            style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                        )
+                        Text(
+                            text = "Ad-Free • PRO Crown • Priority Slot Review",
+                            style = MaterialTheme.typography.bodySmall.copy(color = Zinc300),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        color = if (currentUser.isPro) Emerald500.copy(alpha = 0.2f) else Purple500,
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (currentUser.isPro) "ON" else "₹$proPriceINR/mo",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = if (currentUser.isPro) Emerald400 else Color.White,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Dynamic Sponsor / Partner Offer (Admin-controlled live URL)
+        if (AppUpdateHelper.isValidHttpsUrl(partnerOfferUrl)) {
+            item {
+                Surface(
+                    color = Surface850,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { openSafeUrl(partnerOfferUrl) }
+                        .testTag("rewards_partner_offer_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(BrandOrangeDim, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalOffer,
+                                contentDescription = "Partner Offer",
+                                tint = BrandOrange,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = partnerOfferTitle.ifBlank { "Special Partner Deal" },
+                                style = MaterialTheme.typography.titleSmall.copy(color = Color.White),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Sponsored deal • Tap to check offer",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                            contentDescription = "Open offer",
+                            tint = BrandOrange,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // BGMI Pro Gaming Gear (Curated Affiliate Deals)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ShoppingBag,
+                        contentDescription = null,
+                        tint = BrandOrange,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "BGMI PRO GEAR DEALS",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            color = Zinc300,
+                            letterSpacing = 0.8.sp
+                        )
+                    )
+                }
+                Text(
+                    text = "Affiliate Picks",
+                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc500)
+                )
+            }
+        }
+
+        items(DEFAULT_GEAR_DEALS.chunked(2)) { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                pair.forEach { deal ->
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Zinc800),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { openSafeUrl(deal.url) }
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = deal.priceHint,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = Emerald400,
+                                        fontSize = 10.sp
+                                    )
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                    contentDescription = "Open ${deal.title}",
+                                    tint = Zinc400,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                            Text(
+                                text = deal.title,
+                                style = MaterialTheme.typography.titleSmall.copy(color = Color.White),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = deal.subtitle,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = Zinc400,
+                                    fontSize = 11.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
 

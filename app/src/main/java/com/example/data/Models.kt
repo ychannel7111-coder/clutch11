@@ -137,7 +137,9 @@ data class EconomyConfig(
     val latestVersionCode: Int = 0,
     val latestVersionName: String = "",
     val updateUrl: String = "",
-    val updateMessage: String = ""
+    val updateMessage: String = "",
+    val partnerOfferTitle: String = "",
+    val partnerOfferUrl: String = ""
 )
 
 data class ClutchDb(
