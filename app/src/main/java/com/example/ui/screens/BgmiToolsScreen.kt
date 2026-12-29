@@ -25,9 +25,11 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GpsFixed
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.clutchTextFieldColors
 import com.example.ui.components.primaryBrandButtonColors
+import com.example.ui.theme.Amber300
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.BrandOrange
 import com.example.ui.theme.BrandOrangeDim
@@ -83,7 +86,8 @@ private data class SensiPreset(
     val id: String,
     val label: String,
     val subtitle: String,
-    val rows: List<SensiRow>
+    val rows: List<SensiRow>,
+    val proOnly: Boolean = false
 )
 
 private data class WeaponInfo(
@@ -138,6 +142,36 @@ private val SENSI_PRESETS = listOf(
             SensiRow("6x (3x Spray)", 16, 13, 0),
             SensiRow("8x Scope", 12, 10, 0)
         )
+    ),
+    SensiPreset(
+        id = "vip_esports",
+        label = "VIP Zero-Recoil",
+        subtitle = "PRO Exclusive: Tournament-tuned laser spray preset for M416/AUG 3x & 6x.",
+        proOnly = true,
+        rows = listOf(
+            SensiRow("TPP No Scope", 132, 120, 385),
+            SensiRow("Red Dot / Holo", 58, 52, 355),
+            SensiRow("2x Scope", 40, 36, 330),
+            SensiRow("3x Scope", 28, 25, 285),
+            SensiRow("4x Scope", 22, 19, 235),
+            SensiRow("6x (3x Spray)", 16, 14, 180),
+            SensiRow("8x Scope", 12, 10, 105)
+        )
+    ),
+    SensiPreset(
+        id = "vip_tdm",
+        label = "VIP TDM Rush",
+        subtitle = "PRO Exclusive: Ultra-fast close-range hipfire & flick sensitivity for Warehouse/TDM.",
+        proOnly = true,
+        rows = listOf(
+            SensiRow("TPP No Scope", 145, 130, 400),
+            SensiRow("Red Dot / Holo", 65, 58, 380),
+            SensiRow("2x Scope", 44, 40, 340),
+            SensiRow("3x Scope", 30, 27, 290),
+            SensiRow("4x Scope", 24, 21, 240),
+            SensiRow("6x (3x Spray)", 17, 15, 190),
+            SensiRow("8x Scope", 13, 11, 110)
+        )
     )
 )
 
@@ -162,6 +196,8 @@ private val CHECKLIST_ITEMS = listOf(
 @Composable
 fun BgmiToolsScreen(
     defaultIgn: String,
+    isPro: Boolean,
+    onOpenPro: () -> Unit,
     onBack: () -> Unit,
     onCopy: (String, String) -> Unit,
     contentPadding: PaddingValues
@@ -184,6 +220,17 @@ fun BgmiToolsScreen(
             "★${clean}★",
             "ツ${clean}乡",
             "乛${clean}乛"
+        )
+    }
+    val vipNames = remember(nameInput) {
+        val clean = nameInput.trim().ifBlank { "ClutchPro" }.take(12)
+        listOf(
+            "♛${clean}♛",
+            "『C11』${clean}",
+            "⚡${clean}⚡",
+            "꧁${clean}꧂",
+            "メ${clean}亗VIP",
+            "乡PRO亗${clean}"
         )
     }
 
@@ -291,39 +338,81 @@ fun BgmiToolsScreen(
         when (activeSection) {
             0 -> {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SENSI_PRESETS.forEachIndexed { idx, preset ->
-                            val selected = idx == selectedPresetIdx
-                            Surface(
-                                color = if (selected) BrandOrangeDim else Surface850,
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) BrandOrange else Zinc800
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedPresetIdx = idx }
-                                    .testTag("sensi_preset_${preset.id}")
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SENSI_PRESETS.chunked(3).forEach { rowPresets ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = preset.label,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = if (selected) BrandOrange else Zinc300,
-                                            fontSize = 10.5.sp
+                                rowPresets.forEach { preset ->
+                                    val idx = SENSI_PRESETS.indexOf(preset)
+                                    val selected = idx == selectedPresetIdx
+                                    val locked = preset.proOnly && !isPro
+                                    Surface(
+                                        color = when {
+                                            selected && preset.proOnly -> Amber400.copy(alpha = 0.16f)
+                                            selected -> BrandOrangeDim
+                                            else -> Surface850
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            when {
+                                                selected && preset.proOnly -> Amber400
+                                                selected -> BrandOrange
+                                                preset.proOnly -> Amber400.copy(alpha = 0.4f)
+                                                else -> Zinc800
+                                            }
                                         ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { selectedPresetIdx = idx }
+                                            .testTag("sensi_preset_${preset.id}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            if (locked) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Lock,
+                                                    contentDescription = "PRO locked",
+                                                    tint = Amber400,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                            } else if (preset.proOnly) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.WorkspacePremium,
+                                                    contentDescription = "PRO preset",
+                                                    tint = Amber400,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                            }
+                                            Text(
+                                                text = preset.label,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    color = when {
+                                                        preset.proOnly -> Amber300
+                                                        selected -> BrandOrange
+                                                        else -> Zinc300
+                                                    },
+                                                    fontSize = 10.sp
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                if (rowPresets.size < 3) {
+                                    repeat(3 - rowPresets.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -331,16 +420,53 @@ fun BgmiToolsScreen(
                 }
 
                 item {
+                    val isPresetLocked = selectedPreset.proOnly && !isPro
                     Surface(
                         color = Surface850,
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Zinc800),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selectedPreset.proOnly) Amber400.copy(alpha = 0.55f) else Zinc800
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        if (isPresetLocked) {
+                            Column(
+                                modifier = Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WorkspacePremium,
+                                    contentDescription = "PRO Exclusive",
+                                    tint = Amber400,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                                Text(
+                                    text = "${selectedPreset.label.uppercase()} — PRO ONLY",
+                                    style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                                )
+                                Text(
+                                    text = selectedPreset.subtitle,
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                                )
+                                Button(
+                                    onClick = onOpenPro,
+                                    colors = primaryBrandButtonColors(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("unlock_pro_sensi_button")
+                                ) {
+                                    Text("UNLOCK WITH PRO PASS", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                             Text(
                                 text = selectedPreset.subtitle,
                                 style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
@@ -409,6 +535,7 @@ fun BgmiToolsScreen(
                                 Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("COPY ${selectedPreset.label.uppercase()}", style = MaterialTheme.typography.labelLarge)
+                            }
                             }
                         }
                     }
@@ -512,6 +639,76 @@ fun BgmiToolsScreen(
                                 imageVector = Icons.Outlined.ContentCopy,
                                 contentDescription = "Copy stylish name",
                                 tint = BrandOrange,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Amber400,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "VIP ROYAL CLAN NAMES (PRO)",
+                                style = MaterialTheme.typography.titleSmall.copy(color = Amber300)
+                            )
+                        }
+                        if (!isPro) {
+                            Text(
+                                text = "LOCKED",
+                                style = MaterialTheme.typography.labelSmall.copy(color = Amber400)
+                            )
+                        }
+                    }
+                }
+
+                items(vipNames) { styled ->
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Amber400.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                if (isPro) onCopy(styled, "VIP Clan Name") else onOpenPro()
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isPro) styled else "♛  ••••••  (PRO Only)",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    color = if (isPro) Amber300 else Zinc400,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = if (isPro) Icons.Outlined.ContentCopy else Icons.Rounded.Lock,
+                                contentDescription = if (isPro) "Copy VIP name" else "Unlock with PRO",
+                                tint = Amber400,
                                 modifier = Modifier.size(18.dp)
                             )
                         }

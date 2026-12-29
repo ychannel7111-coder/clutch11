@@ -758,7 +758,9 @@ fun ProPaymentModal(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ProPerk("100% Ad-Free Experience")
-                        ProPerk("Golden PRO Badge & Priority Payouts")
+                        ProPerk("Golden PRO Badge, Crown & Priority Payouts")
+                        ProPerk("VIP Tournament Zero-Recoil & TDM Rush Sensi")
+                        ProPerk("Exclusive Royal Clan Stylish Name Symbols")
                     }
                 }
 

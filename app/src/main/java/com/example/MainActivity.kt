@@ -310,6 +310,8 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
 
                                 AppTab.TOOLS -> BgmiToolsScreen(
                                     defaultIgn = state.currentUser.ign,
+                                    isPro = state.currentUser.isPro,
+                                    onOpenPro = viewModel::openProModal,
                                     onBack = { viewModel.setActiveTab(AppTab.HOME) },
                                     onCopy = ::copyToClipboard,
                                     contentPadding = listPadding

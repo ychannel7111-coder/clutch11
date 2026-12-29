@@ -174,9 +174,9 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f)
                 )
                 QuickEarnCard(
-                    title = "Pro Tools",
-                    subtitle = "Sensi • Guns • Names",
-                    accent = Emerald400,
+                    title = if (currentUser.isPro) "VIP Pro Hub" else "Pro Tools",
+                    subtitle = if (currentUser.isPro) "VIP Sensi & Names Unlocked" else "Sensi • Guns • Names",
+                    accent = if (currentUser.isPro) Amber400 else Emerald400,
                     icon = Icons.Rounded.Tune,
                     onClick = onOpenTools,
                     testTag = "home_open_tools_card",
