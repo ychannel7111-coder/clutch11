@@ -325,6 +325,108 @@ fun AdminScreen(
                         }
                     }
                 }
+
+                item {
+                    var verCodeInput by remember(db.economy.latestVersionCode) {
+                        mutableStateOf(
+                            if (db.economy.latestVersionCode > 0) db.economy.latestVersionCode.toString() else ""
+                        )
+                    }
+                    var verNameInput by remember(db.economy.latestVersionName) {
+                        mutableStateOf(db.economy.latestVersionName)
+                    }
+                    var updateUrlInput by remember(db.economy.updateUrl) {
+                        mutableStateOf(db.economy.updateUrl)
+                    }
+                    var updateMsgInput by remember(db.economy.updateMessage) {
+                        mutableStateOf(db.economy.updateMessage)
+                    }
+
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "APP UPDATE BROADCAST",
+                                style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "Naya APK link yahan save karte hi sabhi users ko app ke andar Update popup mil jayega.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = verCodeInput,
+                                    onValueChange = { verCodeInput = it.filter(Char::isDigit) },
+                                    label = { Text("Version Code") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = verNameInput,
+                                    onValueChange = { verNameInput = it },
+                                    label = { Text("Version Name") },
+                                    placeholder = { Text("1.7") },
+                                    singleLine = true,
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            OutlinedTextField(
+                                value = updateUrlInput,
+                                onValueChange = { updateUrlInput = it },
+                                label = { Text("Direct APK URL (https://...)") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = updateMsgInput,
+                                onValueChange = { updateMsgInput = it },
+                                label = { Text("What's New Note") },
+                                singleLine = false,
+                                maxLines = 3,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    onUpdateEconomy(
+                                        db.economy.copy(
+                                            latestVersionCode = verCodeInput.toIntOrNull() ?: 0,
+                                            latestVersionName = verNameInput.trim(),
+                                            updateUrl = updateUrlInput.trim(),
+                                            updateMessage = updateMsgInput.trim()
+                                        )
+                                    )
+                                },
+                                colors = primaryBrandButtonColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_save_update_button")
+                            ) {
+                                Text("SAVE UPDATE INFO", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
             }
 
             "matches" -> {

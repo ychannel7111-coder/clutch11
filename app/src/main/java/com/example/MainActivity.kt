@@ -57,6 +57,8 @@ import com.example.ui.modals.ProPaymentModal
 import com.example.ui.modals.ReferModal
 import com.example.ui.modals.ReportHackerModal
 import com.example.ui.modals.SubmitProofModal
+import com.example.ui.modals.UpdateAvailableModal
+import com.example.utils.AppUpdateHelper
 import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.BgmiToolsScreen
 import com.example.ui.screens.CloudAuthScreen
@@ -444,5 +446,31 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
 
     if (state.privacyModalOpen) {
         PrivacyPolicyModal(onClose = viewModel::closePrivacyModal)
+    }
+
+    val installedVersion = remember(context) { AppUpdateHelper.getInstalledVersion(context) }
+    var dismissedUpdateCode by rememberSaveable { mutableStateOf(0) }
+    val remoteCode = state.db.economy.latestVersionCode
+    val remoteUrl = state.db.economy.updateUrl
+    if (
+        remoteCode > installedVersion.versionCode &&
+        dismissedUpdateCode < remoteCode &&
+        AppUpdateHelper.isValidHttpsUrl(remoteUrl)
+    ) {
+        UpdateAvailableModal(
+            currentVersionName = installedVersion.versionName,
+            latestVersionName = state.db.economy.latestVersionName,
+            latestVersionCode = remoteCode,
+            updateMessage = state.db.economy.updateMessage,
+            onDownload = {
+                AppUpdateHelper.startApkDownloadOrOpen(
+                    context = context,
+                    rawUrl = remoteUrl,
+                    versionName = state.db.economy.latestVersionName.ifBlank { remoteCode.toString() }
+                )
+                dismissedUpdateCode = remoteCode
+            },
+            onDismiss = { dismissedUpdateCode = remoteCode }
+        )
     }
 }

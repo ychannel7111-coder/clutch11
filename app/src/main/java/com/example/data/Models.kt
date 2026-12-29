@@ -133,7 +133,11 @@ data class EconomyConfig(
     val giveawaySharePercent: Int = 50,
     val adsWatchedTodayBySelf: Int = 0,
     val lastAdDate: String? = null,
-    val maxAdsPerDay: Int = 5
+    val maxAdsPerDay: Int = 5,
+    val latestVersionCode: Int = 0,
+    val latestVersionName: String = "",
+    val updateUrl: String = "",
+    val updateMessage: String = ""
 )
 
 data class ClutchDb(

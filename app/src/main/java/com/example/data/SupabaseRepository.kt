@@ -330,7 +330,11 @@ class SupabaseRepository {
                 giveawaySharePercent = ecoJson?.optInt("giveawaySharePercent", 50) ?: 50,
                 adsWatchedTodayBySelf = me?.adsWatchedToday ?: 0,
                 lastAdDate = me?.lastAdDate,
-                maxAdsPerDay = ecoJson?.optInt("maxAdsPerDay", 5) ?: 5
+                maxAdsPerDay = ecoJson?.optInt("maxAdsPerDay", 5) ?: 5,
+                latestVersionCode = ecoJson?.optInt("latestVersionCode", 0) ?: 0,
+                latestVersionName = ecoJson?.optString("latestVersionName", "") ?: "",
+                updateUrl = ecoJson?.optString("updateUrl", "") ?: "",
+                updateMessage = ecoJson?.optString("updateMessage", "") ?: ""
             )
 
             val ucPacks = buildList {
