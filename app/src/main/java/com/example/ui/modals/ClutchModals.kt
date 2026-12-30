@@ -370,9 +370,25 @@ fun SubmitProofModal(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "${aiCheckResult.statusLabel} • Rank ${aiCheckResult.detectedRank} • ${aiCheckResult.detectedKills} Kills",
+                                text = "${aiCheckResult.statusLabel} • Rank ${aiCheckResult.detectedRank} • ${aiCheckResult.detectedKills} Kills • ${aiCheckResult.esportsPoints} Pts",
                                 style = MaterialTheme.typography.labelMedium.copy(color = accent)
                             )
+                            Text(
+                                text = "IGN: ${aiCheckResult.detectedIgn} • Type: ${aiCheckResult.detectedMatchType} • Time: ${aiCheckResult.detectedTimestamp}",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            if (!aiCheckResult.ignMatches) {
+                                Text(
+                                    text = "⚠ Screenshot IGN does not match your profile IGN.",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                )
+                            }
+                            if (aiCheckResult.campingFlag) {
+                                Text(
+                                    text = "⚠ Low-kill high rank (≤2 kills): Final score uses Rank + Kills points.",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Amber400)
+                                )
+                            }
                             Text(
                                 text = aiCheckResult.summary,
                                 style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)

@@ -1005,9 +1005,25 @@ private fun AdminMatchRow(
                                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                                 ) {
                                                     Text(
-                                                        text = "${aiResult.statusLabel} • Rank ${aiResult.detectedRank} • ${aiResult.detectedKills} Kills",
+                                                        text = "${aiResult.statusLabel} • Rank ${aiResult.detectedRank} • ${aiResult.detectedKills} Kills • ${aiResult.esportsPoints} Pts",
                                                         style = MaterialTheme.typography.labelSmall.copy(color = accent)
                                                     )
+                                                    Text(
+                                                        text = "IGN: ${aiResult.detectedIgn} • Type: ${aiResult.detectedMatchType} • Time: ${aiResult.detectedTimestamp}",
+                                                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                                    )
+                                                    if (!aiResult.ignMatches) {
+                                                        Text(
+                                                            text = "⚠ IGN mismatch! Check room slot list before approving.",
+                                                            style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                                        )
+                                                    }
+                                                    if (aiResult.campingFlag) {
+                                                        Text(
+                                                            text = "⚠ High rank with ≤2 kills (camping) — verify esports points!",
+                                                            style = MaterialTheme.typography.labelSmall.copy(color = Amber400)
+                                                        )
+                                                    }
                                                     Text(
                                                         text = aiResult.summary,
                                                         style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)

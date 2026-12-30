@@ -349,13 +349,18 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         matchMode: String
     ) {
         viewModelScope.launch {
+            val snapshot = _uiState.value
+            val proofMatch = snapshot.proofModalMatch
             _uiState.update { it.copy(aiChecking = true, aiCheckResult = null) }
             try {
                 val result = aiVerifier.verifyScreenshot(
                     screenshotDataUrl = screenshotDataUrl,
                     claimedRank = claimedRank,
                     claimedKills = claimedKills,
-                    matchMode = matchMode
+                    matchMode = matchMode,
+                    expectedIgn = snapshot.currentUser.ign,
+                    expectedMap = proofMatch?.map.orEmpty(),
+                    expectedDateTime = proofMatch?.dateTime.orEmpty()
                 )
                 _uiState.update { it.copy(aiChecking = false, aiCheckResult = result) }
             } catch (e: TimeoutCancellationException) {
@@ -406,13 +411,19 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         val key = "${matchId}_$userId"
         viewModelScope.launch {
+            val snapshot = _uiState.value
+            val targetMatch = snapshot.db.matches.find { it.id == matchId }
+            val targetPlayer = snapshot.db.users.find { it.id == userId }
             _uiState.update { it.copy(adminAiCheckingKey = key) }
             try {
                 val result = aiVerifier.verifyScreenshot(
                     screenshotDataUrl = screenshotDataUrl,
                     claimedRank = claimedRank,
                     claimedKills = claimedKills,
-                    matchMode = matchMode
+                    matchMode = matchMode,
+                    expectedIgn = targetPlayer?.ign.orEmpty(),
+                    expectedMap = targetMatch?.map.orEmpty(),
+                    expectedDateTime = targetMatch?.dateTime.orEmpty()
                 )
                 _uiState.update { state ->
                     state.copy(
