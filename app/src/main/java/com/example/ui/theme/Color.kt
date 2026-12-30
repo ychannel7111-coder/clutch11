@@ -38,3 +38,7 @@ val Red950 = Color(0xFF450A0A)
 
 val Purple300 = Color(0xFFD8B4FE)
 val Purple500 = Color(0xFFA855F7)
+
+val FacebookBlue = Color(0xFF1877F2)
+val GoogleInk = Color(0xFF1F2937)
+val GoogleRed = Color(0xFFEA4335)

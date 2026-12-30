@@ -77,26 +77,54 @@ import com.example.utils.MatchNotificationHelper
 import com.example.utils.RewardedAdManager
 import com.example.utils.configureAppCheck
 import com.example.viewmodel.ClutchViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
+    private val pendingOAuthUri = MutableStateFlow<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Must run before setContent, ViewModels, or any Firebase operation.
         configureAppCheck(this, intent)
         enableEdgeToEdge()
         MatchNotificationHelper.ensureChannel(applicationContext)
+        captureOAuthUri(intent)
         setContent {
             Clutch11Theme {
-                Clutch11App()
+                Clutch11App(
+                    pendingOAuthUri = pendingOAuthUri,
+                    onConsumeOAuthUri = { pendingOAuthUri.value = null }
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureOAuthUri(intent)
+    }
+
+    private fun captureOAuthUri(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme.equals("clutch11", ignoreCase = true) &&
+            data.host.equals("auth", ignoreCase = true)
+        ) {
+            pendingOAuthUri.value = data
+            intent.data = null
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
+private fun Clutch11App(
+    pendingOAuthUri: MutableStateFlow<Uri?>,
+    onConsumeOAuthUri: () -> Unit,
+    viewModel: ClutchViewModel = viewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val oauthUri by pendingOAuthUri.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? Activity
     val adManager = remember(context) { RewardedAdManager(context.applicationContext) }
@@ -112,6 +140,12 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
 
     LaunchedEffect(state.db.economy.admobRewardedUnitId) {
         adManager.updateAdUnitId(state.db.economy.admobRewardedUnitId)
+    }
+
+    LaunchedEffect(oauthUri) {
+        val uri = oauthUri ?: return@LaunchedEffect
+        onConsumeOAuthUri()
+        viewModel.handleOAuthCallback(uri)
     }
 
     LaunchedEffect(state.session != null) {
@@ -172,6 +206,12 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
             toast = state.toast,
             onLogin = viewModel::login,
             onSignUp = viewModel::signUp,
+            onGoogleLogin = {
+                viewModel.startOAuth("google") { url -> openSecureCheckout(url) }
+            },
+            onFacebookLogin = {
+                viewModel.startOAuth("facebook") { url -> openSecureCheckout(url) }
+            },
             onOpenPrivacy = viewModel::openPrivacyModal
         )
         else -> {

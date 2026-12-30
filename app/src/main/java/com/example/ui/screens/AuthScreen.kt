@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,13 +15,17 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -38,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -51,9 +57,13 @@ import com.example.ui.components.ToastOverlay
 import com.example.ui.components.clutchTextFieldColors
 import com.example.ui.components.primaryBrandButtonColors
 import com.example.ui.theme.BrandOrange
+import com.example.ui.theme.FacebookBlue
+import com.example.ui.theme.GoogleInk
+import com.example.ui.theme.GoogleRed
 import com.example.ui.theme.Surface900
 import com.example.ui.theme.Surface950
 import com.example.ui.theme.Zinc400
+import com.example.ui.theme.Zinc500
 import com.example.ui.theme.Zinc800
 
 @Composable
@@ -93,6 +103,8 @@ fun CloudAuthScreen(
     toast: ToastMessage?,
     onLogin: (email: String, password: String) -> Unit,
     onSignUp: (email: String, password: String, ign: String, playerId: String, onDone: () -> Unit) -> Unit,
+    onGoogleLogin: () -> Unit = {},
+    onFacebookLogin: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {}
 ) {
     var isSignup by rememberSaveable { mutableStateOf(false) }
@@ -232,6 +244,103 @@ fun CloudAuthScreen(
                             Text(
                                 text = if (isSignup) "CREATE FREE ACCOUNT (+100 COINS)" else "LOGIN TO CLUTCH11",
                                 style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Zinc800)
+                        Text(
+                            text = "OR FAST LOGIN",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = Zinc500,
+                                letterSpacing = 0.8.sp
+                            )
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Zinc800)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onGoogleLogin,
+                            enabled = !busy,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color.White,
+                                contentColor = GoogleInk
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("auth_google_button")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .background(GoogleRed.copy(alpha = 0.12f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "G",
+                                    color = GoogleRed,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "Google",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = GoogleInk,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
+                            )
+                        }
+
+                        Button(
+                            onClick = onFacebookLogin,
+                            enabled = !busy,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = FacebookBlue,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("auth_facebook_button")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .background(Color.White.copy(alpha = 0.2f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "f",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "Facebook",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                maxLines = 1
                             )
                         }
                     }

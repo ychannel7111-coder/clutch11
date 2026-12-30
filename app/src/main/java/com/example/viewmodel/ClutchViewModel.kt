@@ -36,8 +36,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Locale
 
 data class ClutchUiState(
@@ -320,6 +323,107 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
+    }
+
+    fun startOAuth(provider: String, openBrowser: (String) -> Unit) {
+        if (provider != "google" && provider != "facebook") return
+        viewModelScope.launch {
+            _uiState.update { it.copy(authBusy = true) }
+            try {
+                val randomBytes = ByteArray(32)
+                SecureRandom().nextBytes(randomBytes)
+                val verifier = Base64.encodeToString(
+                    randomBytes,
+                    Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+                )
+                val digest = MessageDigest.getInstance("SHA-256")
+                    .digest(verifier.toByteArray(Charsets.US_ASCII))
+                val challenge = Base64.encodeToString(
+                    digest,
+                    Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+                )
+                sessionStore.savePkceVerifier(verifier)
+                val url = repo.buildOAuthUrl(provider, challenge)
+                _uiState.update { it.copy(authBusy = false) }
+                openBrowser(url)
+            } catch (e: Exception) {
+                _uiState.update { it.copy(authBusy = false) }
+                showToast(e.message ?: "Could not open login page.", ToastType.ERROR)
+            }
+        }
+    }
+
+    fun handleOAuthCallback(uri: Uri) {
+        if (!uri.scheme.equals("clutch11", ignoreCase = true) ||
+            !uri.host.equals("auth", ignoreCase = true)
+        ) return
+
+        val fragmentParams = parseUrlParams(uri.fragment)
+        val errorDesc = uri.getQueryParameter("error_description")
+            ?: fragmentParams["error_description"]
+            ?: uri.getQueryParameter("error")
+            ?: fragmentParams["error"]
+        if (!errorDesc.isNullOrBlank()) {
+            val friendly = if (errorDesc.contains("provider", ignoreCase = true) ||
+                errorDesc.contains("unsupported", ignoreCase = true)
+            ) {
+                "Enable this login provider in Supabase Auth settings first."
+            } else {
+                errorDesc.replace("+", " ")
+            }
+            _uiState.update { it.copy(authBusy = false) }
+            showToast(friendly, ToastType.ERROR)
+            return
+        }
+
+        val authCode = uri.getQueryParameter("code")
+        val implicitAccess = fragmentParams["access_token"]
+        val implicitRefresh = fragmentParams["refresh_token"].orEmpty()
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(authBusy = true) }
+            val result = when {
+                !authCode.isNullOrBlank() -> {
+                    val verifier = sessionStore.consumePkceVerifier()
+                    if (verifier.isNullOrBlank()) {
+                        Result.failure(IllegalStateException("Login session expired. Please try again."))
+                    } else {
+                        repo.exchangePkceCode(authCode, verifier)
+                    }
+                }
+                !implicitAccess.isNullOrBlank() -> {
+                    sessionStore.consumePkceVerifier()
+                    repo.fetchUserForAccessToken(implicitAccess, implicitRefresh)
+                }
+                else -> Result.failure(IllegalStateException("Login cancelled or incomplete."))
+            }
+
+            result.onSuccess { session ->
+                sessionStore.saveSession(session)
+                _uiState.update { it.copy(session = session, authBusy = false, isConnecting = true) }
+                refreshCloudData(session, initial = true)
+                startAutoSync()
+                showToast("Login successful! Welcome to CLUTCH11.", ToastType.SUCCESS)
+            }.onFailure { err ->
+                _uiState.update { it.copy(authBusy = false) }
+                showToast(err.message ?: "Social login failed.", ToastType.ERROR)
+            }
+        }
+    }
+
+    private fun parseUrlParams(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.split("&")
+            .mapNotNull { pair ->
+                val idx = pair.indexOf('=')
+                if (idx <= 0) null
+                else {
+                    val k = Uri.decode(pair.substring(0, idx))
+                    val v = Uri.decode(pair.substring(idx + 1))
+                    k to v
+                }
+            }
+            .toMap()
     }
 
     fun logout() {

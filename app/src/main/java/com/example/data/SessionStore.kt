@@ -15,6 +15,7 @@ class SessionStore(private val context: Context) {
     private val keyUserId = stringPreferencesKey("user_id")
     private val keyEmail = stringPreferencesKey("email")
     private val keySeenAlertIds = stringSetPreferencesKey("seen_alert_ids")
+    private val keyPkceVerifier = stringPreferencesKey("pkce_code_verifier")
 
     suspend fun saveSession(session: AuthSession) {
         context.clutchDataStore.edit { prefs ->
@@ -46,6 +47,21 @@ class SessionStore(private val context: Context) {
         context.clutchDataStore.edit { prefs ->
             prefs[keySeenAlertIds] = capped
         }
+    }
+
+    suspend fun savePkceVerifier(verifier: String) {
+        context.clutchDataStore.edit { prefs ->
+            prefs[keyPkceVerifier] = verifier
+        }
+    }
+
+    suspend fun consumePkceVerifier(): String? {
+        val prefs = context.clutchDataStore.data.firstOrNull()
+        val verifier = prefs?.get(keyPkceVerifier)
+        if (verifier != null) {
+            context.clutchDataStore.edit { it.remove(keyPkceVerifier) }
+        }
+        return verifier
     }
 
     suspend fun clearSession() {

@@ -10,6 +10,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -175,6 +176,98 @@ class SupabaseRepository {
         } catch (_: Exception) {
             // Best effort server logout
         }
+    }
+
+    fun buildOAuthUrl(provider: String, codeChallenge: String): String {
+        val redirect = URLEncoder.encode(OAUTH_REDIRECT_URI, "UTF-8")
+        val challenge = URLEncoder.encode(codeChallenge, "UTF-8")
+        return "$baseUrl/auth/v1/authorize?provider=$provider&redirect_to=$redirect&code_challenge=$challenge&code_challenge_method=s256"
+    }
+
+    suspend fun exchangePkceCode(authCode: String, codeVerifier: String): Result<AuthSession> =
+        withContext(Dispatchers.IO) {
+            if (!isConfigured) return@withContext Result.failure(IllegalStateException("Backend not configured."))
+            try {
+                val payload = JSONObject()
+                    .put("auth_code", authCode)
+                    .put("code_verifier", codeVerifier)
+                val request = Request.Builder()
+                    .url("$baseUrl/auth/v1/token?grant_type=pkce")
+                    .addHeader("apikey", anonKey)
+                    .addHeader("Content-Type", "application/json")
+                    .post(payload.toString().toRequestBody(jsonMediaType))
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    val json = raw.toJsonObjectOrNull() ?: JSONObject()
+                    if (!response.isSuccessful) {
+                        return@withContext Result.failure(
+                            IllegalStateException(extractAuthError(json, "Social login failed."))
+                        )
+                    }
+                    val accessToken = json.optString("access_token", "")
+                    val refreshToken = json.optString("refresh_token", "")
+                    val userObj = json.optJSONObject("user")
+                    val userId = userObj?.optString("id", "").orEmpty()
+                    if (accessToken.isBlank() || userId.isBlank()) {
+                        return@withContext Result.failure(IllegalStateException("Invalid OAuth session."))
+                    }
+                    Result.success(
+                        AuthSession(
+                            accessToken = accessToken,
+                            refreshToken = refreshToken,
+                            userId = userId,
+                            email = userObj?.optString("email", "").orEmpty()
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun fetchUserForAccessToken(accessToken: String, refreshToken: String): Result<AuthSession> =
+        withContext(Dispatchers.IO) {
+            if (!isConfigured || accessToken.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("Missing access token."))
+            }
+            try {
+                val request = Request.Builder()
+                    .url("$baseUrl/auth/v1/user")
+                    .addHeader("apikey", anonKey)
+                    .addHeader("Authorization", "Bearer $accessToken")
+                    .get()
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val raw = response.body?.string().orEmpty()
+                    val json = raw.toJsonObjectOrNull() ?: JSONObject()
+                    if (!response.isSuccessful) {
+                        return@withContext Result.failure(
+                            IllegalStateException(extractAuthError(json, "Could not fetch user profile."))
+                        )
+                    }
+                    val userId = json.optString("id", "")
+                    if (userId.isBlank()) {
+                        return@withContext Result.failure(IllegalStateException("Invalid user profile."))
+                    }
+                    Result.success(
+                        AuthSession(
+                            accessToken = accessToken,
+                            refreshToken = refreshToken,
+                            userId = userId,
+                            email = json.optString("email", "")
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    companion object {
+        const val OAUTH_REDIRECT_URI = "clutch11://auth/callback"
     }
 
     suspend fun fetchAllData(session: AuthSession): Result<ClutchDb> = coroutineScope {
