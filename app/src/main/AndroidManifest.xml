@@ -18,10 +18,10 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
-        <!-- Official Google AdMob test App ID. Replace with your own AdMob App ID before Play Store launch. -->
+        <!-- Clutch11 Google AdMob App ID -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-5004555377780087~7807475154" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -10,10 +10,10 @@ object ClutchConfig {
     const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ggyOK04U_dVY0XEzJcC7Kw_H4nNWPbC"
 
     /**
-     * Official Google AdMob test Rewarded Ad Unit ID.
-     * Replace this (and the APPLICATION_ID in AndroidManifest.xml) with your own
-     * AdMob IDs from https://admob.google.com to start earning real ad revenue.
+     * Clutch11 Google AdMob Rewarded Ad Unit ID.
+     * Note: While the app is pending AdMob review or not yet linked to Google Play,
+     * AdMob may temporarily return no-fill for live requests.
      */
-    const val ADMOB_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+    const val ADMOB_REWARDED_AD_UNIT_ID = "ca-app-pub-5004555377780087/6573450382"
 }
 
