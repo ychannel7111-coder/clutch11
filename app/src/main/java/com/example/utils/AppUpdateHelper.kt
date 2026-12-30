@@ -28,7 +28,13 @@ object AppUpdateHelper {
 
     fun isValidHttpsUrl(rawUrl: String): Boolean {
         val trimmed = rawUrl.trim()
-        return trimmed.startsWith("https://", ignoreCase = true) && trimmed.length > 12
+        if (!trimmed.startsWith("https://", ignoreCase = true) || trimmed.length <= 12) return false
+        return try {
+            val uri = Uri.parse(trimmed)
+            uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun startApkDownloadOrOpen(

@@ -8,8 +8,6 @@ package com.example.data
 object ClutchConfig {
     const val SUPABASE_URL = "https://zfvyakqlwrkuyyfrmkvc.supabase.co"
     const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ggyOK04U_dVY0XEzJcC7Kw_H4nNWPbC"
-    const val OWNER_UPI_ID = "9921751235@slc"
-    const val OWNER_UPI_NAME = "CLUTCH11 ESPORTS"
 
     /**
      * Official Google AdMob test Rewarded Ad Unit ID.

@@ -35,8 +35,10 @@ import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -102,6 +104,7 @@ import com.example.ui.theme.Zinc500
 import com.example.ui.theme.Zinc700
 import com.example.ui.theme.Zinc800
 import com.example.util.ImageUtils
+import com.example.utils.AppUpdateHelper
 
 @Composable
 fun JoinSquadModal(
@@ -710,15 +713,13 @@ fun ReferModal(
 fun ProPaymentModal(
     currentUser: UserProfile,
     priceINR: Int,
+    proPaymentUrl: String,
     onClose: () -> Unit,
-    onCopy: (text: String, label: String) -> Unit,
-    onOpenUpi: (String) -> Unit,
-    onSubmitUtr: (String) -> Unit
+    onOpenCheckout: (String) -> Unit,
+    onSubmitOrderRef: (String) -> Unit
 ) {
-    var utr by remember { mutableStateOf("") }
-    val upiId = ClutchConfig.OWNER_UPI_ID
-    val upiName = ClutchConfig.OWNER_UPI_NAME
-    val upiUri = "upi://pay?pa=${Uri.encode(upiId)}&pn=${Uri.encode(upiName)}&am=$priceINR&cu=INR&tn=${Uri.encode("CLUTCH11_PRO_${currentUser.ign}")}"
+    var orderRef by remember { mutableStateOf("") }
+    val hasSafeCheckout = AppUpdateHelper.isValidHttpsUrl(proPaymentUrl)
 
     Dialog(onDismissRequest = onClose) {
         Surface(
@@ -798,62 +799,81 @@ fun ProPaymentModal(
                     Surface(
                         color = Surface900,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, Zinc800),
+                        border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("Owner UPI:", style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                Icon(
+                                    Icons.Rounded.VerifiedUser,
+                                    contentDescription = "Verified safe checkout",
+                                    tint = Emerald400,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    "Safe HTTPS Payment Checkout",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        color = Emerald400,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                            }
+                            Text(
+                                "Pay securely in your browser via GPay, PhonePe, Paytm, or Cards. Your payment details are never stored in the app.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                            )
+
+                            if (hasSafeCheckout) {
+                                Button(
+                                    onClick = { onOpenCheckout(proPaymentUrl) },
+                                    colors = primaryBrandButtonColors(),
+                                    shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clickable { onCopy(upiId, "UPI ID") }
-                                        .padding(horizontal = 4.dp)
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("pro_pay_secure_button")
                                 ) {
+                                    Icon(
+                                        Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        upiId,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            color = BrandOrange,
+                                        "PAY ₹$priceINR SECURELY",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            color = Color.White,
                                             fontWeight = FontWeight.Bold
                                         )
                                     )
-                                    Icon(
-                                        Icons.Outlined.ContentCopy,
-                                        contentDescription = "Copy UPI ID",
-                                        tint = BrandOrange,
-                                        modifier = Modifier.size(14.dp)
+                                }
+                            } else {
+                                Surface(
+                                    color = Amber400.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.35f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "Online payment link is being configured by the admin. Check back soon to upgrade securely.",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Amber300),
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(10.dp)
                                     )
                                 }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Brush.horizontalGradient(listOf(Amber400, BrandOrange)))
-                                    .clickable { onOpenUpi(upiUri) }
-                                    .testTag("pro_pay_upi_button"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    "PAY ₹$priceINR VIA UPI APP",
-                                    style = MaterialTheme.typography.labelLarge.copy(color = Color.Black)
-                                )
                             }
                         }
                     }
 
                     Text(
-                        "ENTER 12-DIGIT UPI UTR / REF NO.",
+                        "ALREADY PAID? ENTER ORDER ID / RECEIPT NO.",
                         style = MaterialTheme.typography.labelSmall.copy(color = Zinc400)
                     )
                     Row(
@@ -861,24 +881,28 @@ fun ProPaymentModal(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedTextField(
-                            value = utr,
-                            onValueChange = { utr = it },
-                            placeholder = { Text("e.g. 436190827162") },
+                            value = orderRef,
+                            onValueChange = { orderRef = it },
+                            placeholder = { Text("e.g. pay_Q8x... or ORD123") },
                             singleLine = true,
                             colors = clutchTextFieldColors(),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pro_order_ref_input")
                         )
                         Button(
-                            onClick = { onSubmitUtr(utr) },
+                            onClick = { onSubmitOrderRef(orderRef) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Emerald600,
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.height(48.dp)
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("pro_submit_order_button")
                         ) {
-                            Text("Verify", style = MaterialTheme.typography.labelMedium)
+                            Text("Submit", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }

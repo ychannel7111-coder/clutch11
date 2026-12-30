@@ -327,6 +327,65 @@ fun AdminScreen(
                 }
 
                 item {
+                    var proUrlInput by remember(db.economy.proPaymentUrl) {
+                        mutableStateOf(db.economy.proPaymentUrl)
+                    }
+
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "SAFE PRO CHECKOUT LINK",
+                                style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "Razorpay Payment Page / Cashfree / Cosmofeed ka https:// link daalo. Personal UPI number show nahi hoga aur browser mein safely pay hoga.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            OutlinedTextField(
+                                value = proUrlInput,
+                                onValueChange = { proUrlInput = it },
+                                label = { Text("Checkout URL (https://rzp.io/...)") },
+                                placeholder = { Text("https://rzp.io/l/clutch11-pro") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("admin_pro_payment_url_input")
+                            )
+                            Button(
+                                onClick = {
+                                    onUpdateEconomy(
+                                        db.economy.copy(
+                                            proPaymentUrl = proUrlInput.trim()
+                                        )
+                                    )
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Emerald600,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_save_pro_url_button")
+                            ) {
+                                Text("SAVE SAFE PAYMENT LINK", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+
+                item {
                     var verCodeInput by remember(db.economy.latestVersionCode) {
                         mutableStateOf(
                             if (db.economy.latestVersionCode > 0) db.economy.latestVersionCode.toString() else ""
@@ -646,7 +705,7 @@ fun AdminScreen(
                                     style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
                                 )
                                 Text(
-                                    "UTR: ${pr.utr} • ${pr.status}",
+                                    "Ref / Order ID: ${pr.utr} • ${pr.status}",
                                     style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                                 )
                             }

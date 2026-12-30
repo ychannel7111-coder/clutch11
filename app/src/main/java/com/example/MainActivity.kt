@@ -146,12 +146,18 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
         }
     }
 
-    fun openUpiLink(uriString: String) {
+    fun openSecureCheckout(rawUrl: String) {
+        val url = rawUrl.trim()
+        if (!com.example.utils.AppUpdateHelper.isValidHttpsUrl(url)) {
+            viewModel.showToast("Safe checkout link is not set up yet.", ToastType.INFO)
+            return
+        }
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriString))
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         } catch (_: Exception) {
-            viewModel.showToast("No UPI app found on device. Copy UPI ID instead.", ToastType.INFO)
+            viewModel.showToast("Could not open browser for checkout.", ToastType.ERROR)
         }
     }
 
@@ -407,10 +413,10 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                 ProPaymentModal(
                     currentUser = state.currentUser,
                     priceINR = state.db.economy.proPriceINR,
+                    proPaymentUrl = state.db.economy.proPaymentUrl,
                     onClose = viewModel::closeProModal,
-                    onCopy = ::copyToClipboard,
-                    onOpenUpi = ::openUpiLink,
-                    onSubmitUtr = viewModel::submitProUtr
+                    onOpenCheckout = ::openSecureCheckout,
+                    onSubmitOrderRef = viewModel::submitProOrderRef
                 )
             }
 

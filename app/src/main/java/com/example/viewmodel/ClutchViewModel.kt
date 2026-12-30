@@ -548,22 +548,22 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun submitProUtr(utr: String) {
-        val clean = utr.trim()
-        if (clean.length < 8) {
-            showToast("Enter valid 12-digit UTR ID.", ToastType.ERROR)
+    fun submitProOrderRef(orderRef: String) {
+        val clean = orderRef.trim()
+        if (clean.length < 6 || clean.length > 80) {
+            showToast("Enter valid Payment Order ID / Receipt No.", ToastType.ERROR)
             return
         }
         val s = _uiState.value.session ?: return
         viewModelScope.launch {
             val res = repo.callRpc(s.accessToken, "submit_pro_utr", JSONObject().put("p_utr", clean))
             if (!res.ok) {
-                showToast(res.message.ifBlank { "Failed to submit UTR." }, ToastType.ERROR)
+                showToast(res.message.ifBlank { "Failed to submit Order ID." }, ToastType.ERROR)
                 return@launch
             }
             _uiState.update { it.copy(proModalOpen = false) }
             refreshCloudData(s)
-            showToast("UTR submitted! Admin will verify soon.")
+            showToast("Order ID submitted! Admin will activate PRO soon.")
         }
     }
 
@@ -923,6 +923,12 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 .put("updateMessage", updated.updateMessage)
                 .put("partnerOfferTitle", updated.partnerOfferTitle)
                 .put("partnerOfferUrl", updated.partnerOfferUrl)
+                .put("proPaymentUrl", updated.proPaymentUrl.trim())
+            val cleanPayUrl = updated.proPaymentUrl.trim()
+            if (cleanPayUrl.isNotEmpty() && !com.example.utils.AppUpdateHelper.isValidHttpsUrl(cleanPayUrl)) {
+                showToast("Payment link must start with https://", ToastType.ERROR)
+                return@launch
+            }
             val res = repo.callRpc(s.accessToken, "admin_update_economy", JSONObject().put("p_economy", ecoJson))
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Save failed." }, ToastType.ERROR)

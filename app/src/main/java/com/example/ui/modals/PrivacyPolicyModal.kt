@@ -102,7 +102,7 @@ fun PrivacyPolicyModal(onClose: () -> Unit) {
                     )
                     PolicySection(
                         title = "4. Ads & Optional PRO Membership",
-                        body = "Clutch11 may display Google AdMob rewarded video ads so players can earn free virtual coins. Optional PRO upgrades are processed manually via UTR verification by the admin."
+                        body = "Clutch11 may display Google AdMob rewarded video ads so players can earn free virtual coins. Optional PRO upgrades use a secure hosted HTTPS payment checkout and Order ID verification by the admin."
                     )
                     PolicySection(
                         title = "5. Anti-Cheat & Fair Play",
