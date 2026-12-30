@@ -846,17 +846,17 @@ fun ProPaymentModal(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    "Safe HTTPS Payment Checkout",
+                                    "PRO lene ke 3 aasaan steps",
                                     style = MaterialTheme.typography.labelLarge.copy(
                                         color = Emerald400,
                                         fontWeight = FontWeight.Bold
                                     )
                                 )
                             }
-                            Text(
-                                "Pay securely in your browser via GPay, PhonePe, Paytm, or Cards. Your payment details are never stored in the app.",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
-                            )
+
+                            ProStepRow("1", "Neeche orange button dabao aur ₹$priceINR pay karo (GPay / PhonePe / Paytm / Card).")
+                            ProStepRow("2", "Pay hone ke baad jo Order ID / Message aaye, use neeche likho.")
+                            ProStepRow("3", "Green 'Bhejo' button dabao — Admin turant PRO ON kar dega!")
 
                             if (hasSafeCheckout) {
                                 Button(
@@ -876,22 +876,24 @@ fun ProPaymentModal(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        "PAY ₹$priceINR SECURELY",
+                                        "1. ₹$priceINR PAY KARO",
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             color = Color.White,
                                             fontWeight = FontWeight.Bold
-                                        )
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             } else {
                                 Surface(
-                                    color = Amber400.copy(alpha = 0.12f),
+                                    color = Amber400.copy(alpha = 0.14f),
                                     shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.35f)),
+                                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.4f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        "Online payment link is being configured by the admin. Check back soon to upgrade securely.",
+                                        "Abhi online link chalu nahi hai.\nDirect ₹$priceINR pay karke Admin ko apna BGMI name batao — woh 2 second mein PRO ON kar dega!",
                                         style = MaterialTheme.typography.bodySmall.copy(color = Amber300),
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(10.dp)
@@ -902,8 +904,8 @@ fun ProPaymentModal(
                     }
 
                     Text(
-                        "ALREADY PAID? ENTER ORDER ID / RECEIPT NO.",
-                        style = MaterialTheme.typography.labelSmall.copy(color = Zinc400)
+                        "2. PAY KE BAAD ORDER ID YAHAN LIKHO",
+                        style = MaterialTheme.typography.labelSmall.copy(color = Zinc300)
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -912,7 +914,13 @@ fun ProPaymentModal(
                         OutlinedTextField(
                             value = orderRef,
                             onValueChange = { orderRef = it },
-                            placeholder = { Text("e.g. pay_Q8x... or ORD123") },
+                            placeholder = {
+                                Text(
+                                    "Order ID likho",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
                             singleLine = true,
                             colors = clutchTextFieldColors(),
                             shape = RoundedCornerShape(12.dp),
@@ -927,11 +935,17 @@ fun ProPaymentModal(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("pro_submit_order_button")
                         ) {
-                            Text("Submit", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                "Bhejo",
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
@@ -948,6 +962,36 @@ private fun ProPerk(text: String) {
     ) {
         Icon(Icons.Rounded.Check, contentDescription = null, tint = Amber400, modifier = Modifier.size(16.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium.copy(color = Zinc200))
+    }
+}
+
+@Composable
+private fun ProStepRow(stepNumber: String, text: String) {
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .background(Emerald400.copy(alpha = 0.2f), CircleShape)
+                .border(1.dp, Emerald400.copy(alpha = 0.55f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stepNumber,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = Emerald400,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp
+                )
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall.copy(color = Zinc200),
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
