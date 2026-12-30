@@ -355,7 +355,7 @@ class SupabaseRepository {
                 adRatePerViewINR = ecoJson?.optDouble("adRatePerViewINR", 0.25) ?: 0.25,
                 sponsorMonthlyINR = ecoJson?.optInt("sponsorMonthlyINR", 500) ?: 500,
                 proPriceINR = ecoJson?.optInt("proPriceINR", 49) ?: 49,
-                giveawaySharePercent = ecoJson?.optInt("giveawaySharePercent", 50) ?: 50,
+                giveawaySharePercent = ecoJson?.optInt("giveawaySharePercent", 30) ?: 30,
                 adsWatchedTodayBySelf = me?.adsWatchedToday ?: 0,
                 lastAdDate = me?.lastAdDate,
                 maxAdsPerDay = ecoJson?.optInt("maxAdsPerDay", 5) ?: 5,

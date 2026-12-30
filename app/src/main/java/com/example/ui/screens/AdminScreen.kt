@@ -110,7 +110,7 @@ fun AdminScreen(
         mutableStateOf(db.economy.proPriceINR.toString())
     }
     var draft by remember { mutableStateOf(NewMatchDraft()) }
-    var prizeUcText by remember { mutableStateOf("600") }
+    var prizeUcText by remember { mutableStateOf("60") }
     var entryCostText by remember { mutableStateOf("10") }
 
     val proMembersCount = db.users.count { it.isPro }
@@ -213,12 +213,16 @@ fun AdminScreen(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text(
-                                        "GIVEAWAY POOL",
+                                        "USER POOL (${db.economy.giveawaySharePercent}%)",
                                         style = MaterialTheme.typography.labelSmall.copy(color = Zinc400)
                                     )
                                     Text(
                                         "₹${formatNumber(pool)}",
                                         style = MaterialTheme.typography.headlineMedium.copy(color = Color.White)
+                                    )
+                                    Text(
+                                        "Safe max: ~${(pool / 1.25f).roundToInt()} UC",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 10.sp)
                                     )
                                 }
                             }
@@ -230,12 +234,16 @@ fun AdminScreen(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text(
-                                        "YOUR NET PROFIT",
+                                        "YOUR PROFIT (${100 - db.economy.giveawaySharePercent}%)",
                                         style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
                                     )
                                     Text(
                                         "₹${formatNumber(gross - pool)}",
                                         style = MaterialTheme.typography.headlineMedium.copy(color = Emerald400)
+                                    )
+                                    Text(
+                                        "Aapki kamai",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Emerald400.copy(alpha = 0.8f), fontSize = 10.sp)
                                     )
                                 }
                             }
@@ -261,10 +269,26 @@ fun AdminScreen(
                             var sliderPercent by remember(db.economy.giveawaySharePercent) {
                                 mutableStateOf(db.economy.giveawaySharePercent.toFloat())
                             }
-                            Text(
-                                text = "Giveaway Pool Share: ${sliderPercent.roundToInt()}%",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val pct = sliderPercent.roundToInt()
+                                Text(
+                                    text = "Profit: ${100 - pct}%  •  User: $pct%",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = Zinc300,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                )
+                                if (pct != 30) {
+                                    SmallActionButton("Set 70/30", Emerald600, Color.White) {
+                                        sliderPercent = 30f
+                                        onUpdateEconomy(db.economy.copy(giveawaySharePercent = 30))
+                                    }
+                                }
+                            }
                             Slider(
                                 value = sliderPercent,
                                 onValueChange = { sliderPercent = it },
@@ -309,8 +333,9 @@ fun AdminScreen(
                                 onClick = {
                                     onUpdateEconomy(
                                         db.economy.copy(
-                                            sponsorMonthlyINR = sponsorInput.toIntOrNull() ?: 500,
-                                            proPriceINR = proPriceInput.toIntOrNull() ?: 49
+                                            sponsorMonthlyINR = sponsorInput.toIntOrNull() ?: 0,
+                                            proPriceINR = proPriceInput.toIntOrNull() ?: 49,
+                                            giveawaySharePercent = sliderPercent.roundToInt()
                                         )
                                     )
                                 },
@@ -677,7 +702,7 @@ fun AdminScreen(
                                             mode = "SQUAD",
                                             map = "Erangel",
                                             dateTime = "Tonight • 9:00 PM IST",
-                                            prizeUC = 600,
+                                            prizeUC = 60,
                                             prizePreset = "TOP3",
                                             maxSlots = 25,
                                             entryCost = 0,
@@ -693,7 +718,7 @@ fun AdminScreen(
                                             mode = "DUO",
                                             map = "Livik",
                                             dateTime = "Tonight • 7:30 PM IST",
-                                            prizeUC = 300,
+                                            prizeUC = 60,
                                             prizePreset = "TOP3",
                                             maxSlots = 24,
                                             entryCost = 0,
@@ -709,7 +734,7 @@ fun AdminScreen(
                                             mode = "TDM",
                                             map = "Warehouse",
                                             dateTime = "Tonight • 8:00 PM IST",
-                                            prizeUC = 200,
+                                            prizeUC = 60,
                                             prizePreset = "TDM_MVP",
                                             maxSlots = 2,
                                             entryCost = 0,
@@ -814,7 +839,7 @@ fun AdminScreen(
                                     if (draft.title.isNotBlank()) {
                                         onCreateMatch(
                                             draft.copy(
-                                                prizeUC = prizeUcText.toIntOrNull() ?: 600,
+                                                prizeUC = prizeUcText.toIntOrNull() ?: 60,
                                                 entryCost = entryCostText.toIntOrNull() ?: 10
                                             )
                                         )

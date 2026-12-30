@@ -132,7 +132,7 @@ data class EconomyConfig(
     val adRatePerViewINR: Double = 0.25,
     val sponsorMonthlyINR: Int = 500,
     val proPriceINR: Int = 49,
-    val giveawaySharePercent: Int = 50,
+    val giveawaySharePercent: Int = 30,
     val adsWatchedTodayBySelf: Int = 0,
     val lastAdDate: String? = null,
     val maxAdsPerDay: Int = 5,
