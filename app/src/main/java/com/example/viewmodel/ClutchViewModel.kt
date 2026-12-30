@@ -839,7 +839,9 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun adminHandlePro(reqId: String, action: String) {
-        val s = _uiState.value.session ?: return
+        val state = _uiState.value
+        val s = state.session ?: return
+        val req = state.db.proRequests.find { it.id == reqId }
         viewModelScope.launch {
             val params = JSONObject().put("p_req_id", reqId).put("p_action", action)
             val res = repo.callRpc(s.accessToken, "admin_handle_pro", params)
@@ -847,8 +849,19 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 showToast(res.message.ifBlank { "Action failed." }, ToastType.ERROR)
                 return@launch
             }
+            if (action == "APPROVE" && req != null && req.userId.isNotBlank()) {
+                val thirtyDaysLater = System.currentTimeMillis() + THIRTY_DAYS_MS
+                val newMap = state.db.economy.proExpiryMap.toMutableMap().apply {
+                    put(req.userId, thirtyDaysLater)
+                }
+                repo.callRpc(
+                    s.accessToken,
+                    "admin_update_economy",
+                    JSONObject().put("p_economy", buildEconomyJson(state.db.economy.copy(proExpiryMap = newMap)))
+                )
+            }
             refreshCloudData(s)
-            showToast("PRO updated!")
+            showToast(if (action == "APPROVE") "PRO activated for 30 days!" else "PRO request rejected.")
         }
     }
 
@@ -882,6 +895,28 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun adminRenewPro30Days(userId: String) {
+        val state = _uiState.value
+        val s = state.session ?: return
+        viewModelScope.launch {
+            val newMap = state.db.economy.proExpiryMap.toMutableMap().apply {
+                put(userId, System.currentTimeMillis() + THIRTY_DAYS_MS)
+            }
+            val updatedEco = state.db.economy.copy(proExpiryMap = newMap)
+            val res = repo.callRpc(
+                s.accessToken,
+                "admin_update_economy",
+                JSONObject().put("p_economy", buildEconomyJson(updatedEco))
+            )
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Renew failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("PRO renewed for 30 days!")
+        }
+    }
+
     fun adminAdjustUser(
         userId: String,
         coinDelta: Int = 0,
@@ -889,7 +924,10 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         togglePro: Boolean = false,
         toggleBan: Boolean = false
     ) {
-        val s = _uiState.value.session ?: return
+        val state = _uiState.value
+        val s = state.session ?: return
+        val targetUser = state.db.users.find { it.id == userId }
+        val turningProOn = togglePro && targetUser != null && !targetUser.isPro && !targetUser.proExpired
         viewModelScope.launch {
             val params = JSONObject()
                 .put("p_user_id", userId)
@@ -902,30 +940,27 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 showToast(res.message.ifBlank { "Update failed." }, ToastType.ERROR)
                 return@launch
             }
+            if (togglePro) {
+                val newMap = state.db.economy.proExpiryMap.toMutableMap()
+                if (turningProOn) {
+                    newMap[userId] = System.currentTimeMillis() + THIRTY_DAYS_MS
+                } else {
+                    newMap.remove(userId)
+                }
+                repo.callRpc(
+                    s.accessToken,
+                    "admin_update_economy",
+                    JSONObject().put("p_economy", buildEconomyJson(state.db.economy.copy(proExpiryMap = newMap)))
+                )
+            }
             refreshCloudData(s)
-            showToast("User updated!")
+            showToast(if (turningProOn) "PRO ON for 30 days!" else "User updated!")
         }
     }
 
     fun adminUpdateEconomy(updated: EconomyConfig) {
         val s = _uiState.value.session ?: return
         viewModelScope.launch {
-            val ecoJson = JSONObject()
-                .put("totalAdViews", updated.totalAdViews)
-                .put("adRatePerViewINR", updated.adRatePerViewINR)
-                .put("sponsorMonthlyINR", updated.sponsorMonthlyINR)
-                .put("proPriceINR", updated.proPriceINR)
-                .put("giveawaySharePercent", updated.giveawaySharePercent)
-                .put("maxAdsPerDay", updated.maxAdsPerDay)
-                .put("latestVersionCode", updated.latestVersionCode)
-                .put("latestVersionName", updated.latestVersionName)
-                .put("updateUrl", updated.updateUrl)
-                .put("updateMessage", updated.updateMessage)
-                .put("partnerOfferTitle", updated.partnerOfferTitle)
-                .put("partnerOfferUrl", updated.partnerOfferUrl)
-                .put("proPaymentUrl", updated.proPaymentUrl.trim())
-                .put("admobBannerUnitId", updated.admobBannerUnitId.trim())
-                .put("admobRewardedUnitId", updated.admobRewardedUnitId.trim())
             val cleanPayUrl = updated.proPaymentUrl.trim()
             if (cleanPayUrl.isNotEmpty() && !com.example.utils.AppUpdateHelper.isValidHttpsUrl(cleanPayUrl)) {
                 showToast("Payment link must start with https://", ToastType.ERROR)
@@ -941,7 +976,11 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 showToast("Invalid Rewarded Ad Unit ID (use ca-app-pub-.../...)", ToastType.ERROR)
                 return@launch
             }
-            val res = repo.callRpc(s.accessToken, "admin_update_economy", JSONObject().put("p_economy", ecoJson))
+            val res = repo.callRpc(
+                s.accessToken,
+                "admin_update_economy",
+                JSONObject().put("p_economy", buildEconomyJson(updated))
+            )
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Save failed." }, ToastType.ERROR)
                 return@launch
@@ -949,5 +988,34 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             refreshCloudData(s)
             showToast("Settings saved!")
         }
+    }
+
+    private fun buildEconomyJson(updated: EconomyConfig): JSONObject {
+        val expiryJson = JSONObject().apply {
+            updated.proExpiryMap.forEach { (userId, ts) ->
+                if (ts > 0L) put(userId, ts)
+            }
+        }
+        return JSONObject()
+            .put("totalAdViews", updated.totalAdViews)
+            .put("adRatePerViewINR", updated.adRatePerViewINR)
+            .put("sponsorMonthlyINR", updated.sponsorMonthlyINR)
+            .put("proPriceINR", updated.proPriceINR)
+            .put("giveawaySharePercent", updated.giveawaySharePercent)
+            .put("maxAdsPerDay", updated.maxAdsPerDay)
+            .put("latestVersionCode", updated.latestVersionCode)
+            .put("latestVersionName", updated.latestVersionName)
+            .put("updateUrl", updated.updateUrl)
+            .put("updateMessage", updated.updateMessage)
+            .put("partnerOfferTitle", updated.partnerOfferTitle)
+            .put("partnerOfferUrl", updated.partnerOfferUrl)
+            .put("proPaymentUrl", updated.proPaymentUrl.trim())
+            .put("admobBannerUnitId", updated.admobBannerUnitId.trim())
+            .put("admobRewardedUnitId", updated.admobRewardedUnitId.trim())
+            .put("proExpiryMap", expiryJson)
+    }
+
+    companion object {
+        private const val THIRTY_DAYS_MS = 30L * 24L * 60L * 60L * 1000L
     }
 }

@@ -817,8 +817,11 @@ fun ProPaymentModal(
                         border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val activeText = currentUser.proDaysLeft?.let { days ->
+                            "CLUTCH11 PRO ACTIVE ✓ ($days din baki)"
+                        } ?: "CLUTCH11 PRO ACTIVE ✓"
                         Text(
-                            "CLUTCH11 PRO ACTIVE ✓",
+                            activeText,
                             style = MaterialTheme.typography.labelLarge.copy(color = Emerald400),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(14.dp)

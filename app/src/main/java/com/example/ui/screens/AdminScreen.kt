@@ -93,6 +93,7 @@ fun AdminScreen(
     onBanFromReport: (reportId: String, playerId: String) -> Unit,
     onDismissReport: (reportId: String) -> Unit,
     onAdjustUser: (userId: String, coinDelta: Int, winDelta: Int, togglePro: Boolean, toggleBan: Boolean) -> Unit,
+    onRenewPro: (userId: String) -> Unit = {},
     onUpdateEconomy: (EconomyConfig) -> Unit,
     adminAiCheckingKey: String? = null,
     adminAiResults: Map<String, AiVerificationResult> = emptyMap(),
@@ -648,6 +649,84 @@ fun AdminScreen(
                     Surface(
                         color = Surface850,
                         shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "1-TAP DAILY MATCH TEMPLATES",
+                                style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "Ek tap mein match ready — bina poora form bhare!",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SmallActionButton("Erangel Squad (9PM)", BrandOrange, Color.White) {
+                                    onCreateMatch(
+                                        NewMatchDraft(
+                                            title = "Night Squad Scrim • Erangel",
+                                            mode = "SQUAD",
+                                            map = "Erangel",
+                                            dateTime = "Tonight • 9:00 PM IST",
+                                            prizeUC = 600,
+                                            prizePreset = "TOP3",
+                                            maxSlots = 25,
+                                            entryCost = 0,
+                                            rules = "Classic TPP • Mobile Only • No Emulator",
+                                            status = "UPCOMING"
+                                        )
+                                    )
+                                }
+                                SmallActionButton("Livik Duo (7:30PM)", Emerald600, Color.White) {
+                                    onCreateMatch(
+                                        NewMatchDraft(
+                                            title = "Evening Duo Rush • Livik",
+                                            mode = "DUO",
+                                            map = "Livik",
+                                            dateTime = "Tonight • 7:30 PM IST",
+                                            prizeUC = 300,
+                                            prizePreset = "TOP3",
+                                            maxSlots = 24,
+                                            entryCost = 0,
+                                            rules = "Classic TPP • Mobile Only",
+                                            status = "UPCOMING"
+                                        )
+                                    )
+                                }
+                                SmallActionButton("TDM 4v4 (8PM)", Amber400.copy(alpha = 0.25f), Amber300) {
+                                    onCreateMatch(
+                                        NewMatchDraft(
+                                            title = "Fast 4v4 TDM • Warehouse",
+                                            mode = "TDM",
+                                            map = "Warehouse",
+                                            dateTime = "Tonight • 8:00 PM IST",
+                                            prizeUC = 200,
+                                            prizePreset = "TDM_MVP",
+                                            maxSlots = 2,
+                                            entryCost = 0,
+                                            rules = "Warehouse TDM • No Shotgun / Grenade",
+                                            status = "UPCOMING"
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
                         border = BorderStroke(1.dp, Zinc800),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -923,6 +1002,18 @@ fun AdminScreen(
                                     text = user.ign,
                                     style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
                                 )
+                                if (user.proExpired) {
+                                    Text(
+                                        text = "[PRO EXPIRED]",
+                                        style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                    )
+                                } else if (user.isPro) {
+                                    val daysLabel = user.proDaysLeft?.let { "${it}d left" } ?: "ACTIVE"
+                                    Text(
+                                        text = "[PRO • $daysLabel]",
+                                        style = MaterialTheme.typography.labelSmall.copy(color = Amber300)
+                                    )
+                                }
                                 if (user.isBanned) {
                                     Text(
                                         text = "[BANNED]",
@@ -944,8 +1035,13 @@ fun AdminScreen(
                                 SmallActionButton("+1 Win", BrandOrangeDim, BrandOrange) {
                                     onAdjustUser(user.id, 0, 1, false, false)
                                 }
+                                if (user.proExpired) {
+                                    SmallActionButton("Renew 30d", Emerald600, Color.White) {
+                                        onRenewPro(user.id)
+                                    }
+                                }
                                 SmallActionButton(
-                                    if (user.isPro) "UnPRO" else "PRO",
+                                    if (user.isPro || user.proExpired) "UnPRO" else "PRO 30d",
                                     Amber400.copy(alpha = 0.2f),
                                     Amber300
                                 ) {

@@ -320,8 +320,36 @@ class SupabaseRepository {
                 }
             }
 
-            val me = users.find { it.id == uid }
             val ecoJson = cfgArr.optJSONObject(0)?.optJSONObject("value")
+            val expiryMapObj = ecoJson?.optJSONObject("proExpiryMap")
+            val proExpiryMap = buildMap<String, Long> {
+                if (expiryMapObj != null) {
+                    val keys = expiryMapObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val ts = expiryMapObj.optLong(k, 0L)
+                        if (ts > 0L) put(k, ts)
+                    }
+                }
+            }
+            val nowMs = System.currentTimeMillis()
+            val dayMs = 24L * 60L * 60L * 1000L
+            val usersWithExpiry = users.map { user ->
+                val exp = proExpiryMap[user.id]
+                if (!user.isPro || exp == null || user.role == "admin") {
+                    user
+                } else {
+                    val remainingMs = exp - nowMs
+                    if (remainingMs <= 0L) {
+                        user.copy(isPro = false, proDaysLeft = 0, proExpired = true)
+                    } else {
+                        val daysLeft = ((remainingMs + dayMs - 1L) / dayMs).toInt().coerceAtLeast(1)
+                        user.copy(isPro = true, proDaysLeft = daysLeft, proExpired = false)
+                    }
+                }
+            }
+
+            val me = usersWithExpiry.find { it.id == uid }
             val economy = EconomyConfig(
                 totalAdViews = ecoJson?.optInt("totalAdViews", 1420) ?: 1420,
                 adRatePerViewINR = ecoJson?.optDouble("adRatePerViewINR", 0.25) ?: 0.25,
@@ -339,7 +367,8 @@ class SupabaseRepository {
                 partnerOfferUrl = ecoJson?.optString("partnerOfferUrl", "") ?: "",
                 proPaymentUrl = ecoJson?.optString("proPaymentUrl", "") ?: "",
                 admobBannerUnitId = ecoJson?.optString("admobBannerUnitId", "") ?: "",
-                admobRewardedUnitId = ecoJson?.optString("admobRewardedUnitId", "") ?: ""
+                admobRewardedUnitId = ecoJson?.optString("admobRewardedUnitId", "") ?: "",
+                proExpiryMap = proExpiryMap
             )
 
             val ucPacks = buildList {
@@ -449,7 +478,7 @@ class SupabaseRepository {
                     notifications = notifications,
                     hackerReports = hackerReports,
                     proRequests = proRequests,
-                    users = users,
+                    users = usersWithExpiry,
                     matches = matches,
                     ucPacks = ucPacks,
                     transactions = transactions,

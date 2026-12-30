@@ -65,7 +65,9 @@ data class UserProfile(
     val referralsCount: Int = 0,
     val claimedWelcomeRef: Boolean = false,
     val adsWatchedToday: Int = 0,
-    val lastAdDate: String? = null
+    val lastAdDate: String? = null,
+    val proDaysLeft: Int? = null,
+    val proExpired: Boolean = false
 )
 
 data class UcPack(
@@ -142,7 +144,8 @@ data class EconomyConfig(
     val partnerOfferUrl: String = "",
     val proPaymentUrl: String = "",
     val admobBannerUnitId: String = "",
-    val admobRewardedUnitId: String = ""
+    val admobRewardedUnitId: String = "",
+    val proExpiryMap: Map<String, Long> = emptyMap()
 )
 
 data class ClutchDb(
