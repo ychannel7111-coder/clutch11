@@ -298,7 +298,7 @@ fun RewardsScreen(
                             style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
                         )
                         Text(
-                            text = "Ad-Free • PRO Crown • Priority Slot Review",
+                            text = "Ad-Free • 4F/5F Layouts • 20 Pro Sensi",
                             style = MaterialTheme.typography.bodySmall.copy(color = Zinc300),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

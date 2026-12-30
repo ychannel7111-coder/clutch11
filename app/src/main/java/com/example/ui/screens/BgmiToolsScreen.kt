@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -56,6 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
+import com.example.ui.components.EsportsProSensiSection
+import com.example.ui.components.ProClawLayoutsSection
 import com.example.ui.components.clutchTextFieldColors
 import com.example.ui.components.primaryBrandButtonColors
 import com.example.ui.theme.Amber300
@@ -264,7 +270,7 @@ fun BgmiToolsScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Daily Sensi, Guns, Names & Quick Launch",
+                        text = "4F/5F Layouts, 20 Pro Sensi, Guns & Names",
                         style = MaterialTheme.typography.bodySmall.copy(color = Zinc400),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -304,32 +310,50 @@ fun BgmiToolsScreen(
             }
         }
 
-        // Section Tabs
+        // Section Tabs (scrollable for comfortable mobile taps)
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                ToolTabChip(
+                    label = "Layouts",
+                    icon = Icons.Rounded.Dashboard,
+                    selected = activeSection == 3,
+                    isProBadge = !isPro,
+                    onClick = { activeSection = 3 },
+                    modifier = Modifier.testTag("tool_tab_layouts")
+                )
+                ToolTabChip(
+                    label = "Pro 20",
+                    icon = Icons.Rounded.EmojiEvents,
+                    selected = activeSection == 4,
+                    isProBadge = !isPro,
+                    onClick = { activeSection = 4 },
+                    modifier = Modifier.testTag("tool_tab_pro20")
+                )
                 ToolTabChip(
                     label = "Sensi",
                     icon = Icons.Rounded.Tune,
                     selected = activeSection == 0,
                     onClick = { activeSection = 0 },
-                    modifier = Modifier.weight(1f).testTag("tool_tab_sensi")
+                    modifier = Modifier.testTag("tool_tab_sensi")
                 )
                 ToolTabChip(
                     label = "Guns",
                     icon = Icons.Rounded.GpsFixed,
                     selected = activeSection == 1,
                     onClick = { activeSection = 1 },
-                    modifier = Modifier.weight(1f).testTag("tool_tab_guns")
+                    modifier = Modifier.testTag("tool_tab_guns")
                 )
                 ToolTabChip(
                     label = "Names",
                     icon = Icons.Rounded.AutoAwesome,
                     selected = activeSection == 2,
                     onClick = { activeSection = 2 },
-                    modifier = Modifier.weight(1f).testTag("tool_tab_names")
+                    modifier = Modifier.testTag("tool_tab_names")
                 )
             }
         }
@@ -715,6 +739,26 @@ fun BgmiToolsScreen(
                     }
                 }
             }
+
+            3 -> {
+                item {
+                    ProClawLayoutsSection(
+                        isPro = isPro,
+                        onOpenPro = onOpenPro,
+                        onCopy = onCopy
+                    )
+                }
+            }
+
+            4 -> {
+                item {
+                    EsportsProSensiSection(
+                        isPro = isPro,
+                        onOpenPro = onOpenPro,
+                        onCopy = onCopy
+                    )
+                }
+            }
         }
 
         // Pre-Match Quick Checklist + Launch BGMI CTA
@@ -790,34 +834,54 @@ private fun ToolTabChip(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
+    isProBadge: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = if (selected) BrandOrange else Surface850,
+        color = when {
+            selected -> BrandOrange
+            isProBadge -> Amber400.copy(alpha = 0.12f)
+            else -> Surface850
+        },
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (selected) BrandOrange else Zinc700),
+        border = BorderStroke(
+            1.dp,
+            when {
+                selected -> BrandOrange
+                isProBadge -> Amber400.copy(alpha = 0.55f)
+                else -> Zinc700
+            }
+        ),
         modifier = modifier
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = icon,
+                imageVector = if (isProBadge && !selected) Icons.Rounded.Lock else icon,
                 contentDescription = null,
-                tint = if (selected) Color.White else Zinc300,
-                modifier = Modifier.size(16.dp)
+                tint = when {
+                    selected -> Color.White
+                    isProBadge -> Amber400
+                    else -> Zinc300
+                },
+                modifier = Modifier.size(15.dp)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    color = if (selected) Color.White else Zinc300,
+                    color = when {
+                        selected -> Color.White
+                        isProBadge -> Amber300
+                        else -> Zinc300
+                    },
                     fontWeight = FontWeight.SemiBold
                 ),
                 maxLines = 1,

@@ -175,7 +175,7 @@ fun HomeScreen(
                 )
                 QuickEarnCard(
                     title = if (currentUser.isPro) "VIP Pro Hub" else "Pro Tools",
-                    subtitle = if (currentUser.isPro) "VIP Sensi & Names Unlocked" else "Sensi • Guns • Names",
+                    subtitle = if (currentUser.isPro) "4F/5F Layouts & 20 Pros Unlocked" else "4F/5F Layouts • 20 Pro Sensi",
                     accent = if (currentUser.isPro) Amber400 else Emerald400,
                     icon = Icons.Rounded.Tune,
                     onClick = onOpenTools,

@@ -803,10 +803,10 @@ fun ProPaymentModal(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        ProPerk("100% Ad-Free Experience")
-                        ProPerk("Golden PRO Badge, Crown & Priority Payouts")
-                        ProPerk("VIP Tournament Zero-Recoil & TDM Rush Sensi")
-                        ProPerk("Exclusive Royal Clan Stylish Name Symbols")
+                        ProPerk("100% Ad-Free Experience (Zero Banners)")
+                        ProPerk("4-Finger & 5-Finger Pro Claw HUD Layouts")
+                        ProPerk("20 BGMI Esports Pro Players Sensi (Jonathan, Goblin, Scout & more)")
+                        ProPerk("Golden PRO Badge, VIP Sensi & Royal Clan Names")
                     }
                 }
 
