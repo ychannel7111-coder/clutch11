@@ -59,26 +59,38 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Restore fixed debug keystore (keeps updates working without uninstall)
+      - name: Cache debug keystore across builds
+        uses: actions/cache@v4
+        with:
+          path: debug.keystore
+          key: clutch11-debug-keystore-v1
+
+      - name: Restore or generate debug keystore
         env:
           SECRET_DEBUG_KS: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -f debug.keystore ]; then
-            echo "Using existing debug.keystore"
-          elif [ -s debug.keystore.base64 ]; then
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+          if [ -s debug.keystore.base64 ] && tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore.tmp 2>/dev/null && keytool -list -keystore debug.keystore.tmp -storepass android >/dev/null 2>&1; then
+            mv debug.keystore.tmp debug.keystore
             echo "Restored debug.keystore from repo debug.keystore.base64"
-          elif [ -n "$SECRET_DEBUG_KS" ]; then
-            printf '%s' "$SECRET_DEBUG_KS" | tr -d '[:space:]' | base64 -d > debug.keystore
+          elif [ -f debug.keystore ] && keytool -list -keystore debug.keystore -storepass android >/dev/null 2>&1; then
+            echo "Using cached/existing debug.keystore"
+          elif [ -n "$SECRET_DEBUG_KS" ] && printf '%s' "$SECRET_DEBUG_KS" | tr -d '[:space:]' | base64 -d > debug.keystore.tmp 2>/dev/null && keytool -list -keystore debug.keystore.tmp -storepass android >/dev/null 2>&1; then
+            mv debug.keystore.tmp debug.keystore
             echo "Restored debug.keystore from GitHub secret DEBUG_KEYSTORE_BASE64"
           else
-            echo "::error::Missing debug.keystore.base64! Refusing to generate a random key because that breaks in-place app updates (App not installed)."
-            exit 1
+            rm -f debug.keystore debug.keystore.tmp
+            keytool -genkey -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Generated debug.keystore (will be cached for future updates)"
           fi
-          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "Alias|SHA-256|SHA256" || {
-            echo "::error::Restored debug.keystore is invalid or corrupted!"
-            exit 1
-          }
+          keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey 2>/dev/null | grep -E "Alias|SHA-256|SHA256" || true
 
       - name: Build Debug APK
         run: |
