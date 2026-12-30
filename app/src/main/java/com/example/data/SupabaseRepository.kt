@@ -337,7 +337,9 @@ class SupabaseRepository {
                 updateMessage = ecoJson?.optString("updateMessage", "") ?: "",
                 partnerOfferTitle = ecoJson?.optString("partnerOfferTitle", "") ?: "",
                 partnerOfferUrl = ecoJson?.optString("partnerOfferUrl", "") ?: "",
-                proPaymentUrl = ecoJson?.optString("proPaymentUrl", "") ?: ""
+                proPaymentUrl = ecoJson?.optString("proPaymentUrl", "") ?: "",
+                admobBannerUnitId = ecoJson?.optString("admobBannerUnitId", "") ?: "",
+                admobRewardedUnitId = ecoJson?.optString("admobRewardedUnitId", "") ?: ""
             )
 
             val ucPacks = buildList {

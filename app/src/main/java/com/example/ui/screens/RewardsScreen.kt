@@ -400,10 +400,42 @@ fun RewardsScreen(
                         )
                     )
                 }
-                Text(
-                    text = "Affiliate Picks",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc500)
-                )
+                if (AppUpdateHelper.isValidHttpsUrl(partnerOfferUrl)) {
+                    Surface(
+                        color = BrandOrangeDim,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .clickable { openSafeUrl(partnerOfferUrl) }
+                            .testTag("rewards_all_partner_deals_chip")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Top Offer",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = BrandOrange,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = "Open top partner offer",
+                                tint = BrandOrange,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Affiliate Picks",
+                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc500)
+                    )
+                }
             }
         }
 

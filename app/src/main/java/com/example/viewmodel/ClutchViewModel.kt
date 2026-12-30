@@ -924,9 +924,21 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 .put("partnerOfferTitle", updated.partnerOfferTitle)
                 .put("partnerOfferUrl", updated.partnerOfferUrl)
                 .put("proPaymentUrl", updated.proPaymentUrl.trim())
+                .put("admobBannerUnitId", updated.admobBannerUnitId.trim())
+                .put("admobRewardedUnitId", updated.admobRewardedUnitId.trim())
             val cleanPayUrl = updated.proPaymentUrl.trim()
             if (cleanPayUrl.isNotEmpty() && !com.example.utils.AppUpdateHelper.isValidHttpsUrl(cleanPayUrl)) {
                 showToast("Payment link must start with https://", ToastType.ERROR)
+                return@launch
+            }
+            val cleanBannerId = updated.admobBannerUnitId.trim()
+            if (cleanBannerId.isNotEmpty() && !com.example.ui.components.isValidAdMobUnitId(cleanBannerId)) {
+                showToast("Invalid Banner Ad Unit ID (use ca-app-pub-.../...)", ToastType.ERROR)
+                return@launch
+            }
+            val cleanRewardId = updated.admobRewardedUnitId.trim()
+            if (cleanRewardId.isNotEmpty() && !com.example.ui.components.isValidAdMobUnitId(cleanRewardId)) {
+                showToast("Invalid Rewarded Ad Unit ID (use ca-app-pub-.../...)", ToastType.ERROR)
                 return@launch
             }
             val res = repo.callRpc(s.accessToken, "admin_update_economy", JSONObject().put("p_economy", ecoJson))

@@ -140,7 +140,9 @@ data class EconomyConfig(
     val updateMessage: String = "",
     val partnerOfferTitle: String = "",
     val partnerOfferUrl: String = "",
-    val proPaymentUrl: String = ""
+    val proPaymentUrl: String = "",
+    val admobBannerUnitId: String = "",
+    val admobRewardedUnitId: String = ""
 )
 
 data class ClutchDb(

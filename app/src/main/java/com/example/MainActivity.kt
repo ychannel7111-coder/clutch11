@@ -110,6 +110,10 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
         adManager.initialize()
     }
 
+    LaunchedEffect(state.db.economy.admobRewardedUnitId) {
+        adManager.updateAdUnitId(state.db.economy.admobRewardedUnitId)
+    }
+
     LaunchedEffect(state.session != null) {
         if (state.session != null && !askedNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (!MatchNotificationHelper.hasNotificationPermission(context)) {
@@ -350,6 +354,12 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                 )
                             }
                         }
+                    }
+
+                    if (!state.currentUser.isPro && state.activeTab != AppTab.ADMIN) {
+                        com.example.ui.components.AdMobBannerSlot(
+                            adUnitId = state.db.economy.admobBannerUnitId
+                        )
                     }
 
                     ClutchBottomNav(

@@ -386,6 +386,94 @@ fun AdminScreen(
                 }
 
                 item {
+                    var bannerIdInput by remember(db.economy.admobBannerUnitId) {
+                        mutableStateOf(db.economy.admobBannerUnitId)
+                    }
+                    var rewardIdInput by remember(db.economy.admobRewardedUnitId) {
+                        mutableStateOf(db.economy.admobRewardedUnitId)
+                    }
+                    var maxAdsInput by remember(db.economy.maxAdsPerDay) {
+                        mutableStateOf(db.economy.maxAdsPerDay.toString())
+                    }
+
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Amber400.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "ADMOB LIVE IDS & LIMITS",
+                                style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "Bina naye APK ke Banner & Rewarded Ad Unit ID yahan se live badlo. PRO users aur Admin ko Banner ad nahi dikhega.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            OutlinedTextField(
+                                value = bannerIdInput,
+                                onValueChange = { bannerIdInput = it },
+                                label = { Text("Banner Ad Unit ID (optional)") },
+                                placeholder = { Text("ca-app-pub-.../...") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("admin_admob_banner_input")
+                            )
+                            OutlinedTextField(
+                                value = rewardIdInput,
+                                onValueChange = { rewardIdInput = it },
+                                label = { Text("Rewarded Ad Unit ID (override)") },
+                                placeholder = { Text("ca-app-pub-.../...") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("admin_admob_reward_input")
+                            )
+                            OutlinedTextField(
+                                value = maxAdsInput,
+                                onValueChange = { maxAdsInput = it.filter(Char::isDigit) },
+                                label = { Text("Max Rewarded Ads / Day") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("admin_max_ads_input")
+                            )
+                            Button(
+                                onClick = {
+                                    onUpdateEconomy(
+                                        db.economy.copy(
+                                            admobBannerUnitId = bannerIdInput.trim(),
+                                            admobRewardedUnitId = rewardIdInput.trim(),
+                                            maxAdsPerDay = (maxAdsInput.toIntOrNull() ?: 5).coerceIn(1, 20)
+                                        )
+                                    )
+                                },
+                                colors = primaryBrandButtonColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_save_admob_ids_button")
+                            ) {
+                                Text("SAVE ADMOB SETTINGS", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+
+                item {
                     var verCodeInput by remember(db.economy.latestVersionCode) {
                         mutableStateOf(
                             if (db.economy.latestVersionCode > 0) db.economy.latestVersionCode.toString() else ""

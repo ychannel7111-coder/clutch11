@@ -17,6 +17,7 @@ class RewardedAdManager(private val appContext: Context) {
     private var rewardedAd: RewardedAd? = null
     private var isLoading = false
     private var initialized = false
+    private var currentAdUnitId: String = ClutchConfig.ADMOB_REWARDED_AD_UNIT_ID
 
     fun initialize() {
         if (initialized) return
@@ -30,6 +31,20 @@ class RewardedAdManager(private val appContext: Context) {
         }
     }
 
+    fun updateAdUnitId(remoteUnitId: String) {
+        val clean = remoteUnitId.trim()
+        val resolved = if (com.example.ui.components.isValidAdMobUnitId(clean)) {
+            clean
+        } else {
+            ClutchConfig.ADMOB_REWARDED_AD_UNIT_ID
+        }
+        if (resolved == currentAdUnitId) return
+        currentAdUnitId = resolved
+        rewardedAd = null
+        isLoading = false
+        if (initialized) loadAd()
+    }
+
     fun loadAd() {
         if (isLoading || rewardedAd != null) return
         isLoading = true
@@ -37,7 +52,7 @@ class RewardedAdManager(private val appContext: Context) {
             val adRequest = AdRequest.Builder().build()
             RewardedAd.load(
                 appContext,
-                ClutchConfig.ADMOB_REWARDED_AD_UNIT_ID,
+                currentAdUnitId,
                 adRequest,
                 object : RewardedAdLoadCallback() {
                     override fun onAdLoaded(ad: RewardedAd) {
