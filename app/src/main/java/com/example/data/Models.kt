@@ -145,7 +145,13 @@ data class EconomyConfig(
     val proPaymentUrl: String = "",
     val admobBannerUnitId: String = "",
     val admobRewardedUnitId: String = "",
-    val proExpiryMap: Map<String, Long> = emptyMap()
+    val proExpiryMap: Map<String, Long> = emptyMap(),
+    val autoDailyMatchEnabled: Boolean = false,
+    val autoMatchErangel: Boolean = true,
+    val autoMatchLivik: Boolean = false,
+    val autoMatchTdm: Boolean = false,
+    val autoMatchPrizeUC: Int = 60,
+    val autoMatchLastDate: String = ""
 )
 
 data class ClutchDb(
@@ -167,7 +173,7 @@ data class NewMatchDraft(
     val mode: String = "SQUAD",
     val map: String = "Erangel",
     val dateTime: String = "Tonight • 10:00 PM IST",
-    val prizeUC: Int = 600,
+    val prizeUC: Int = 60,
     val prizePreset: String = "TOP3",
     val maxSlots: Int = 25,
     val entryCost: Int = 10,

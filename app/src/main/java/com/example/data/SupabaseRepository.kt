@@ -461,7 +461,13 @@ class SupabaseRepository {
                 proPaymentUrl = ecoJson?.optString("proPaymentUrl", "") ?: "",
                 admobBannerUnitId = ecoJson?.optString("admobBannerUnitId", "") ?: "",
                 admobRewardedUnitId = ecoJson?.optString("admobRewardedUnitId", "") ?: "",
-                proExpiryMap = proExpiryMap
+                proExpiryMap = proExpiryMap,
+                autoDailyMatchEnabled = ecoJson?.optBoolean("autoDailyMatchEnabled", false) ?: false,
+                autoMatchErangel = ecoJson?.optBoolean("autoMatchErangel", true) ?: true,
+                autoMatchLivik = ecoJson?.optBoolean("autoMatchLivik", false) ?: false,
+                autoMatchTdm = ecoJson?.optBoolean("autoMatchTdm", false) ?: false,
+                autoMatchPrizeUC = ecoJson?.optInt("autoMatchPrizeUC", 60) ?: 60,
+                autoMatchLastDate = ecoJson?.optString("autoMatchLastDate", "") ?: ""
             )
 
             val ucPacks = buildList {

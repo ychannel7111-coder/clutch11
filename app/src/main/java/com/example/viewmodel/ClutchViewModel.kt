@@ -41,7 +41,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 data class ClutchUiState(
     val isConnecting: Boolean = true,
@@ -118,6 +121,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     private var syncJob: Job? = null
     private var seenAlertIds: MutableSet<String> = mutableSetOf()
     private var alertsSeeded: Boolean = false
+    private var autoMatchRunning: Boolean = false
+    private var lastAutoAttemptDate: String = ""
 
     init {
         restoreSession()
@@ -217,6 +222,19 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                     isConnecting = false,
                     db = db.copy(notifications = mergedNotifs)
                 )
+            }
+
+            val me = db.users.find { it.id == db.currentUserId }
+            val todayIst = getTodayIST()
+            if (me?.role == "admin" &&
+                db.economy.autoDailyMatchEnabled &&
+                db.economy.autoMatchLastDate != todayIst &&
+                lastAutoAttemptDate != todayIst &&
+                !autoMatchRunning
+            ) {
+                viewModelScope.launch {
+                    runAutoDailyMatchesIfDue(session, db)
+                }
             }
         }.onFailure { err ->
             if (initial) {
@@ -833,6 +851,20 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     // Admin actions
     fun adminCreateMatch(draft: NewMatchDraft) {
         val s = _uiState.value.session ?: return
+        val params = buildCreateMatchParams(draft)
+
+        viewModelScope.launch {
+            val res = repo.callRpc(s.accessToken, "admin_create_match", params)
+            if (!res.ok) {
+                showToast(res.message.ifBlank { "Create match failed." }, ToastType.ERROR)
+                return@launch
+            }
+            refreshCloudData(s)
+            showToast("Match published!")
+        }
+    }
+
+    private fun buildCreateMatchParams(draft: NewMatchDraft): JSONObject {
         val slotUnit = when (draft.mode) {
             "SOLO" -> "Players"
             "DUO" -> "Duos"
@@ -855,7 +887,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 )
             }
         }
-        val params = JSONObject()
+        return JSONObject()
             .put("p_title", draft.title.trim())
             .put("p_mode", draft.mode)
             .put("p_map", draft.map)
@@ -868,15 +900,98 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             .put("p_slot_unit", slotUnit)
             .put("p_entry_cost", draft.entryCost)
             .put("p_status", draft.status)
+    }
 
-        viewModelScope.launch {
-            val res = repo.callRpc(s.accessToken, "admin_create_match", params)
-            if (!res.ok) {
-                showToast(res.message.ifBlank { "Create match failed." }, ToastType.ERROR)
-                return@launch
+    private suspend fun runAutoDailyMatchesIfDue(session: AuthSession, db: ClutchDb) {
+        if (autoMatchRunning) return
+        val me = db.users.find { it.id == db.currentUserId } ?: return
+        if (me.role != "admin") return
+        val eco = db.economy
+        val todayIst = getTodayIST()
+        if (!eco.autoDailyMatchEnabled || eco.autoMatchLastDate == todayIst) return
+
+        autoMatchRunning = true
+        lastAutoAttemptDate = todayIst
+        try {
+            val shortSdf = SimpleDateFormat("dd MMM", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("Asia/Kolkata")
             }
-            refreshCloudData(s)
-            showToast("Match published!")
+            val dateLabel = shortSdf.format(Date())
+            val prizeUc = eco.autoMatchPrizeUC.coerceAtLeast(0)
+
+            val drafts = buildList {
+                if (eco.autoMatchErangel) {
+                    add(
+                        NewMatchDraft(
+                            title = "Night Squad Scrim • $dateLabel",
+                            mode = "SQUAD",
+                            map = "Erangel",
+                            dateTime = "Today ($dateLabel) • 9:00 PM IST",
+                            prizeUC = prizeUc,
+                            prizePreset = "TOP3",
+                            maxSlots = 25,
+                            entryCost = 0,
+                            rules = "Classic TPP • Mobile Only • No Emulator",
+                            status = "UPCOMING"
+                        )
+                    )
+                }
+                if (eco.autoMatchLivik) {
+                    add(
+                        NewMatchDraft(
+                            title = "Evening Duo Rush • $dateLabel",
+                            mode = "DUO",
+                            map = "Livik",
+                            dateTime = "Today ($dateLabel) • 7:30 PM IST",
+                            prizeUC = prizeUc,
+                            prizePreset = "TOP3",
+                            maxSlots = 24,
+                            entryCost = 0,
+                            rules = "Classic TPP • Mobile Only",
+                            status = "UPCOMING"
+                        )
+                    )
+                }
+                if (eco.autoMatchTdm) {
+                    add(
+                        NewMatchDraft(
+                            title = "Fast 4v4 TDM • $dateLabel",
+                            mode = "TDM",
+                            map = "Warehouse",
+                            dateTime = "Today ($dateLabel) • 8:00 PM IST",
+                            prizeUC = prizeUc,
+                            prizePreset = "TDM_MVP",
+                            maxSlots = 2,
+                            entryCost = 0,
+                            rules = "Warehouse TDM • No Shotgun / Grenade",
+                            status = "UPCOMING"
+                        )
+                    )
+                }
+            }
+
+            if (drafts.isEmpty()) return
+
+            val existingTitles = db.matches.map { it.title.trim().lowercase(Locale.US) }.toSet()
+            var createdCount = 0
+            for (draft in drafts) {
+                if (draft.title.trim().lowercase(Locale.US) in existingTitles) continue
+                val res = repo.callRpc(session.accessToken, "admin_create_match", buildCreateMatchParams(draft))
+                if (res.ok) createdCount++
+            }
+
+            val updatedEco = eco.copy(autoMatchLastDate = todayIst)
+            repo.callRpc(
+                session.accessToken,
+                "admin_update_economy",
+                JSONObject().put("p_economy", buildEconomyJson(updatedEco))
+            )
+            refreshCloudData(session, silent = true)
+            if (createdCount > 0) {
+                showToast("Auto Daily Match live! ($createdCount match added)")
+            }
+        } finally {
+            autoMatchRunning = false
         }
     }
 
@@ -1091,6 +1206,11 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             }
             refreshCloudData(s)
             showToast("Settings saved!")
+            if (updated.autoDailyMatchEnabled && updated.autoMatchLastDate != getTodayIST()) {
+                lastAutoAttemptDate = ""
+                val latestDb = _uiState.value.db
+                runAutoDailyMatchesIfDue(s, latestDb.copy(economy = updated))
+            }
         }
     }
 
@@ -1117,6 +1237,12 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             .put("admobBannerUnitId", updated.admobBannerUnitId.trim())
             .put("admobRewardedUnitId", updated.admobRewardedUnitId.trim())
             .put("proExpiryMap", expiryJson)
+            .put("autoDailyMatchEnabled", updated.autoDailyMatchEnabled)
+            .put("autoMatchErangel", updated.autoMatchErangel)
+            .put("autoMatchLivik", updated.autoMatchLivik)
+            .put("autoMatchTdm", updated.autoMatchTdm)
+            .put("autoMatchPrizeUC", updated.autoMatchPrizeUC)
+            .put("autoMatchLastDate", updated.autoMatchLastDate)
     }
 
     companion object {

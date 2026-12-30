@@ -31,6 +31,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -54,6 +56,7 @@ import com.example.data.EconomyConfig
 import com.example.data.MatchItem
 import com.example.data.NewMatchDraft
 import com.example.data.UserProfile
+import com.example.data.getTodayIST
 import com.example.ui.components.clutchTextFieldColors
 import com.example.ui.components.formatNumber
 import com.example.ui.components.primaryBrandButtonColors
@@ -670,6 +673,149 @@ fun AdminScreen(
             }
 
             "matches" -> {
+                item {
+                    var autoEnabled by remember(db.economy.autoDailyMatchEnabled) {
+                        mutableStateOf(db.economy.autoDailyMatchEnabled)
+                    }
+                    var autoErangel by remember(db.economy.autoMatchErangel) {
+                        mutableStateOf(db.economy.autoMatchErangel)
+                    }
+                    var autoLivik by remember(db.economy.autoMatchLivik) {
+                        mutableStateOf(db.economy.autoMatchLivik)
+                    }
+                    var autoTdm by remember(db.economy.autoMatchTdm) {
+                        mutableStateOf(db.economy.autoMatchTdm)
+                    }
+                    var autoPrizeInput by remember(db.economy.autoMatchPrizeUC) {
+                        mutableStateOf(db.economy.autoMatchPrizeUC.toString())
+                    }
+                    val ranToday = db.economy.autoMatchLastDate == getTodayIST()
+
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (autoEnabled) Emerald400.copy(alpha = 0.55f) else Zinc800
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "AUTO DAILY MATCH",
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            color = if (autoEnabled) Emerald400 else Color.White
+                                        )
+                                    )
+                                    Text(
+                                        text = "App kholte hi roz automatic match live hoga (Room ID match time pe dalna)",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                    )
+                                }
+                                Switch(
+                                    checked = autoEnabled,
+                                    onCheckedChange = { autoEnabled = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = Emerald600
+                                    ),
+                                    modifier = Modifier.testTag("admin_auto_match_switch")
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterToggleChip(
+                                    label = "Erangel 9PM",
+                                    selected = autoErangel,
+                                    onClick = { autoErangel = !autoErangel }
+                                )
+                                FilterToggleChip(
+                                    label = "Livik 7:30PM",
+                                    selected = autoLivik,
+                                    onClick = { autoLivik = !autoLivik }
+                                )
+                                FilterToggleChip(
+                                    label = "TDM 8PM",
+                                    selected = autoTdm,
+                                    onClick = { autoTdm = !autoTdm }
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = autoPrizeInput,
+                                    onValueChange = { autoPrizeInput = it.filter(Char::isDigit) },
+                                    label = { Text("Prize (UC)") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = {
+                                        onUpdateEconomy(
+                                            db.economy.copy(
+                                                autoDailyMatchEnabled = autoEnabled,
+                                                autoMatchErangel = autoErangel,
+                                                autoMatchLivik = autoLivik,
+                                                autoMatchTdm = autoTdm,
+                                                autoMatchPrizeUC = autoPrizeInput.toIntOrNull() ?: 60
+                                            )
+                                        )
+                                    },
+                                    colors = if (autoEnabled) {
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = Emerald600,
+                                            contentColor = Color.White
+                                        )
+                                    } else {
+                                        primaryBrandButtonColors()
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .height(50.dp)
+                                        .testTag("admin_save_auto_match_button")
+                                ) {
+                                    Text(
+                                        text = if (autoEnabled) "SAVE & RUN" else "SAVE OFF",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = when {
+                                    !autoEnabled -> "Status: OFF • ON karke SAVE & RUN dabao"
+                                    ranToday -> "Status: Aaj ke match add ho chuke hain ✓ (kal auto add honge)"
+                                    else -> "Status: ON • SAVE & RUN dabate hi aaj ka match add hoga"
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = if (autoEnabled && ranToday) Emerald400 else Amber300
+                                )
+                            )
+                        }
+                    }
+                }
+
                 item {
                     Surface(
                         color = Surface850,
@@ -1412,6 +1558,35 @@ private fun SmallActionButton(
             text = text,
             style = MaterialTheme.typography.labelSmall.copy(color = fg, fontSize = 10.5.sp),
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+        )
+    }
+}
+
+@Composable
+private fun FilterToggleChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = if (selected) Emerald600.copy(alpha = 0.22f) else Surface950,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) Emerald400 else Zinc700
+        ),
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Text(
+            text = if (selected) "✓ $label" else label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = if (selected) Emerald400 else Zinc400,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
         )
     }
 }
