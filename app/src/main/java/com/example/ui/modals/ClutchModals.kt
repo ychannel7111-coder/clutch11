@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -555,12 +556,14 @@ fun ReportHackerModal(
 @Composable
 fun ReferModal(
     currentUser: UserProfile,
+    appDownloadUrl: String = "",
     onClose: () -> Unit,
     onCopy: (text: String, label: String) -> Unit,
     onShareWhatsApp: (String) -> Unit,
     onClaimWelcome: (code: String, onSuccess: () -> Unit) -> Unit
 ) {
     var friendCode by remember { mutableStateOf("") }
+    val cleanDownloadUrl = appDownloadUrl.trim().takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
 
     Dialog(onDismissRequest = onClose) {
         Surface(
@@ -610,18 +613,24 @@ fun ReferModal(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("YOUR CODE", style = MaterialTheme.typography.labelSmall.copy(color = Zinc400))
                             Text(
                                 currentUser.referralCode,
-                                style = MaterialTheme.typography.titleLarge.copy(
+                                style = MaterialTheme.typography.titleMedium.copy(
                                     color = Color.White,
-                                    letterSpacing = 1.5.sp
-                                )
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    letterSpacing = 0.6.sp
+                                ),
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         Button(
@@ -631,11 +640,17 @@ fun ReferModal(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                             modifier = Modifier.height(48.dp)
                         ) {
-                            Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Copy", style = MaterialTheme.typography.labelMedium)
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy referral code", modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Copy",
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                     }
                 }
@@ -687,9 +702,23 @@ fun ReferModal(
                     }
                 }
 
+                if (cleanDownloadUrl != null) {
+                    Text(
+                        "App download link will be included automatically ✓",
+                        style = MaterialTheme.typography.labelSmall.copy(color = Emerald400),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 Button(
                     onClick = {
-                        val text = "Join me on CLUTCH11! Play FREE BGMI Classic & TDM scrims and win UC giveaways. Use code *${currentUser.referralCode}* for +50 Coins!"
+                        val linkPart = if (cleanDownloadUrl != null) {
+                            "\n\nDownload CLUTCH11:\n$cleanDownloadUrl"
+                        } else {
+                            ""
+                        }
+                        val text = "Join me on CLUTCH11! Play FREE BGMI Classic & TDM scrims and win UC giveaways. Use code *${currentUser.referralCode}* for +50 Coins!$linkPart"
                         onShareWhatsApp(text)
                     },
                     colors = ButtonDefaults.buttonColors(

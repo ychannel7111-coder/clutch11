@@ -244,8 +244,15 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
                                     onWatchLive = viewModel::openWatchLive,
                                     onOpenPrizeBreakup = viewModel::openPrizeModal,
                                     onShareMatch = { match ->
+                                        val downloadUrl = state.db.economy.updateUrl.trim()
+                                            .takeIf { com.example.utils.AppUpdateHelper.isValidHttpsUrl(it) }
+                                        val linkPart = if (downloadUrl != null) {
+                                            "\n\nDownload CLUTCH11:\n$downloadUrl"
+                                        } else {
+                                            ""
+                                        }
                                         shareText(
-                                            "Join *${match.title}* (${match.mode} • ${match.map}) on CLUTCH11! Prize Pool: *${match.prizeUC} UC* — Entry FREE! Code: *${state.currentUser.referralCode}*"
+                                            "Join *${match.title}* (${match.mode} • ${match.map}) on CLUTCH11! Prize Pool: *${match.prizeUC} UC* — Entry FREE! Code: *${state.currentUser.referralCode}*$linkPart"
                                         )
                                     },
                                     contentPadding = listPadding
@@ -402,6 +409,7 @@ private fun Clutch11App(viewModel: ClutchViewModel = viewModel()) {
             if (state.referModalOpen) {
                 ReferModal(
                     currentUser = state.currentUser,
+                    appDownloadUrl = state.db.economy.updateUrl,
                     onClose = viewModel::closeReferModal,
                     onCopy = ::copyToClipboard,
                     onShareWhatsApp = ::shareText,
