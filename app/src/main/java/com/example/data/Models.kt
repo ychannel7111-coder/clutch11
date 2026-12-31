@@ -97,7 +97,9 @@ data class ProRequest(
     val amountINR: Int,
     val utr: String,
     val status: String,
-    val createdAt: String
+    val createdAt: String,
+    val proofHash: String = "",
+    val receiptVerified: Boolean = false
 )
 
 data class HackerReport(

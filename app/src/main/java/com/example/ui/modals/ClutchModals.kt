@@ -78,6 +78,7 @@ import com.example.data.AppNotification
 import com.example.data.ClutchConfig
 import com.example.data.JoinedTeam
 import com.example.data.MatchItem
+import com.example.data.PaymentReceiptResult
 import com.example.data.ReportPreset
 import com.example.data.UserProfile
 import com.example.data.buildPrizeBreakup
@@ -816,13 +817,47 @@ fun ReferModal(
 fun ProPaymentModal(
     currentUser: UserProfile,
     priceINR: Int,
+    adminUpiId: String = "",
+    hasPendingRequest: Boolean = false,
+    uploadingReceipt: Boolean = false,
+    scanningReceipt: Boolean = false,
+    submittingUpi: Boolean = false,
+    receiptResult: PaymentReceiptResult? = null,
     billingState: PlayBillingState,
     onClose: () -> Unit,
+    onPayViaUpi: (upiId: String, amountINR: Int) -> Unit = { _, _ -> },
+    onCopyUpi: (text: String, label: String) -> Unit = { _, _ -> },
+    onPickReceiptUri: (Uri, (String?) -> Unit) -> Unit = { _, _ -> },
+    onScanReceipt: (String, (String) -> Unit) -> Unit = { _, _ -> },
+    onClearReceiptResult: () -> Unit = {},
+    onSubmitUpiRequest: (utr: String, screenshot: String?) -> Unit = { _, _ -> },
     onSubscribeClick: () -> Unit,
     onRestorePurchase: () -> Unit,
     onManageSubscription: () -> Unit
 ) {
     val displayPrice = billingState.formattedPrice.ifBlank { "₹$priceINR/month" }
+    val cleanUpiId = adminUpiId.trim()
+    val useDirectUpi = cleanUpiId.contains("@") && cleanUpiId.length >= 5
+
+    var utrInput by remember { mutableStateOf("") }
+    var receiptShot by remember { mutableStateOf<String?>(null) }
+    val receiptPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onPickReceiptUri(uri) { dataUrl ->
+                if (!dataUrl.isNullOrBlank()) {
+                    receiptShot = dataUrl
+                    onClearReceiptResult()
+                    onScanReceipt(dataUrl) { detectedUtr ->
+                        if (detectedUtr.isNotBlank()) {
+                            utrInput = detectedUtr
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Dialog(onDismissRequest = onClose) {
         Surface(
@@ -857,7 +892,7 @@ fun ProPaymentModal(
                         Column {
                             Text("CLUTCH11 PRO", style = MaterialTheme.typography.titleLarge.copy(color = Color.White))
                             Text(
-                                "$displayPrice • Feature Pass",
+                                "₹$priceINR / 30 Days • Feature Pass",
                                 style = MaterialTheme.typography.bodySmall.copy(color = Amber300)
                             )
                         }
@@ -916,6 +951,211 @@ fun ProPaymentModal(
                                 "MANAGE IN GOOGLE PLAY",
                                 style = MaterialTheme.typography.labelLarge.copy(color = Zinc200)
                             )
+                        }
+                    }
+                } else if (useDirectUpi) {
+                    if (hasPendingRequest) {
+                        Surface(
+                            color = Amber400.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Amber400.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "Your ₹$priceINR PRO request is under verification. Once the UTR matches in Admin's PhonePe/GPay history, PRO unlocks automatically for 30 days.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Amber300),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
+                    } else {
+                        // Step 1: Pay via PhonePe / GPay / Copy UPI ID
+                        Surface(
+                            color = Surface900,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    "STEP 1 • PAY ₹$priceINR VIA PHONEPE / GPAY",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text("UPI ID", style = MaterialTheme.typography.labelSmall.copy(color = Zinc400))
+                                        Text(
+                                            text = cleanUpiId,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                    }
+                                    Button(
+                                        onClick = { onCopyUpi(cleanUpiId, "UPI ID") },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Surface800,
+                                            contentColor = Color.White
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp),
+                                        modifier = Modifier.height(48.dp).testTag("pro_copy_upi_button")
+                                    ) {
+                                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy UPI ID", modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Copy", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                                    }
+                                }
+                                Button(
+                                    onClick = { onPayViaUpi(cleanUpiId, priceINR) },
+                                    colors = primaryBrandButtonColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("pro_pay_upi_intent_button")
+                                ) {
+                                    Text(
+                                        "OPEN PHONEPE / GPAY • PAY ₹$priceINR",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+                        }
+
+                        // Step 2: Upload Receipt & Verify UTR (Anti-Fake Check)
+                        Surface(
+                            color = Surface900,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, Zinc800),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    "STEP 2 • UPLOAD PAYMENT RECEIPT & UTR",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Amber300)
+                                )
+                                Text(
+                                    "Duplicate screenshots, edited receipts, or reused UTRs are automatically blocked.",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 11.5.sp)
+                                )
+
+                                OutlinedButton(
+                                    onClick = {
+                                        receiptPicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    enabled = !uploadingReceipt && !scanningReceipt && !submittingUpi,
+                                    border = BorderStroke(1.dp, if (receiptShot != null) Emerald400.copy(alpha = 0.6f) else Zinc700),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("pro_pick_receipt_button")
+                                ) {
+                                    Icon(Icons.Outlined.Upload, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = when {
+                                            uploadingReceipt -> "PROCESSING SCREENSHOT..."
+                                            scanningReceipt -> "VERIFYING RECEIPT..."
+                                            receiptShot != null -> "CHANGE PAYMENT SCREENSHOT ✓"
+                                            else -> "UPLOAD PAYMENT SCREENSHOT"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge.copy(color = Color.White)
+                                    )
+                                }
+
+                                val bmp = remember(receiptShot) { ImageUtils.decodeDataUrlBitmap(receiptShot) }
+                                if (bmp != null) {
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = "Uploaded payment receipt",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(140.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                    )
+                                }
+
+                                if (receiptResult != null) {
+                                    val valid = receiptResult.isGenuineReceipt &&
+                                        receiptResult.isSuccessStatus &&
+                                        (receiptResult.detectedAmountINR ?: 0) >= priceINR
+                                    Surface(
+                                        color = if (valid) Emerald400.copy(alpha = 0.14f) else Red500.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (valid) Emerald400.copy(alpha = 0.45f) else Red500.copy(alpha = 0.45f)
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (valid) {
+                                                    "Receipt Verified ✓ • ₹${receiptResult.detectedAmountINR} • UTR ${receiptResult.detectedUtr.ifBlank { "Checked" }}"
+                                                } else {
+                                                    "Receipt Alert ⚠ • ${receiptResult.summary}"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    color = if (valid) Emerald400 else Red400
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+
+                                OutlinedTextField(
+                                    value = utrInput,
+                                    onValueChange = { utrInput = it.filter { ch -> ch.isLetterOrDigit() }.take(26) },
+                                    label = { Text("12-Digit UTR / UPI Ref No") },
+                                    placeholder = { Text("e.g. 412345678901") },
+                                    singleLine = true,
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pro_utr_input")
+                                )
+
+                                Button(
+                                    onClick = { onSubmitUpiRequest(utrInput, receiptShot) },
+                                    enabled = !uploadingReceipt && !scanningReceipt && !submittingUpi,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Emerald600,
+                                        contentColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("pro_submit_upi_button")
+                                ) {
+                                    Icon(Icons.Rounded.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (submittingUpi) "CHECKING & SUBMITTING..." else "VERIFY & ACTIVATE PRO",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {

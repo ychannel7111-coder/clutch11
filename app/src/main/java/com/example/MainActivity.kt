@@ -232,6 +232,23 @@ private fun Clutch11App(
         }
     }
 
+    fun launchUpiPayment(upiId: String, amountINR: Int) {
+        val cleanUpi = upiId.trim()
+        if (!cleanUpi.contains("@")) {
+            viewModel.showToast("Admin UPI ID is not configured yet.", ToastType.ERROR)
+            return
+        }
+        val upiUri = "upi://pay?pa=${Uri.encode(cleanUpi)}&pn=${Uri.encode("Clutch11 PRO")}&tn=${Uri.encode("Clutch11 PRO 30 Days")}&am=$amountINR&cu=INR"
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(upiUri))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            copyToClipboard(cleanUpi, "UPI ID")
+            viewModel.showToast("No UPI app opened directly — UPI ID copied! Pay ₹$amountINR in PhonePe/GPay.", ToastType.INFO)
+        }
+    }
+
     when {
         state.isConnecting -> ConnectingScreen()
         state.session == null -> CloudAuthScreen(
@@ -431,6 +448,7 @@ private fun Clutch11App(
                                     adminAiCheckingKey = state.adminAiCheckingKey,
                                     adminAiResults = state.adminAiResults,
                                     onAiCheckProof = viewModel::adminRunScreenshotAiCheck,
+                                    onCopy = ::copyToClipboard,
                                     contentPadding = listPadding
                                 )
                             }
@@ -512,8 +530,24 @@ private fun Clutch11App(
                 ProPaymentModal(
                     currentUser = state.currentUser,
                     priceINR = state.db.economy.proPriceINR,
+                    adminUpiId = state.db.economy.proPaymentUrl,
+                    hasPendingRequest = state.db.proRequests.any {
+                        it.userId == state.currentUser.id && it.status == "PENDING"
+                    },
+                    uploadingReceipt = state.proofUploading,
+                    scanningReceipt = state.proReceiptScanning,
+                    submittingUpi = state.proSubmitting,
+                    receiptResult = state.proReceiptResult,
                     billingState = billingState,
                     onClose = viewModel::closeProModal,
+                    onPayViaUpi = ::launchUpiPayment,
+                    onCopyUpi = ::copyToClipboard,
+                    onPickReceiptUri = viewModel::compressProofUri,
+                    onScanReceipt = viewModel::scanProPaymentReceipt,
+                    onClearReceiptResult = viewModel::clearProReceiptResult,
+                    onSubmitUpiRequest = { utr, shot ->
+                        viewModel.submitProUpiRequest(utr, shot) {}
+                    },
                     onSubscribeClick = {
                         billingManager.launchSubscriptionPurchase(activity, state.currentUser.id)
                     },

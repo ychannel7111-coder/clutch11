@@ -64,6 +64,15 @@ data class AiVerificationResult(
     val detectedTeammates: String = "UNKNOWN"
 )
 
+data class PaymentReceiptResult(
+    val isGenuineReceipt: Boolean,
+    val isSuccessStatus: Boolean,
+    val detectedAmountINR: Int?,
+    val detectedUtr: String,
+    val detectedReceiver: String,
+    val summary: String
+)
+
 interface ScreenshotAiVerifier {
     suspend fun verifyScreenshot(
         screenshotDataUrl: String,
@@ -75,6 +84,12 @@ interface ScreenshotAiVerifier {
         expectedDateTime: String = "",
         expectedSquadPlayers: List<String> = emptyList()
     ): AiVerificationResult
+
+    suspend fun verifyPaymentReceipt(
+        screenshotDataUrl: String,
+        expectedAmountINR: Int,
+        expectedUpiId: String = ""
+    ): PaymentReceiptResult
 }
 
 /**
@@ -279,6 +294,79 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
             esportsPoints = esportsPoints,
             teamingRedFlag = teamingRedFlag,
             detectedTeammates = detectedTeammates
+        )
+    }
+
+    private val receiptSchema = Schema.obj(
+        properties = mapOf(
+            "isGenuineReceipt" to Schema.boolean(description = "True if image is a genuine UPI payment app receipt from PhonePe, Google Pay, Paytm, BHIM, or bank UPI"),
+            "isSuccessStatus" to Schema.boolean(description = "True ONLY if the receipt clearly shows Completed, Paid, or Payment Successful (false for Pending, Processing, Failed, or Declined)"),
+            "detectedAmountINR" to Schema.integer(description = "Exact rupee amount paid as an integer (e.g. 49), or 0 if unreadable"),
+            "detectedUtr" to Schema.string(description = "Exact 12-digit UTR or UPI Ref Number visible on the receipt (digits only), or empty string if unreadable"),
+            "detectedReceiver" to Schema.string(description = "Payee name or UPI ID shown on the receipt, or UNKNOWN"),
+            "summary" to Schema.string(description = "Short 1-sentence verification note in simple English")
+        )
+    )
+
+    private val receiptModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = receiptSchema
+                maxOutputTokens = 1024
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = ThinkingLevel.MINIMAL
+                }
+            },
+            systemInstruction = content {
+                text(
+                    "You inspect Indian UPI payment receipt screenshots (PhonePe, Google Pay, Paytm, BHIM, Amazon Pay, bank apps). " +
+                        "Extract strictly: whether it is a genuine completed UPI receipt, the exact rupee amount paid, the exact 12-digit UTR / UPI Reference Number (digits only, strip spaces), and receiver name/UPI. " +
+                        "Flag failed, pending, cropped, or edited images as isSuccessStatus=false or isGenuineReceipt=false."
+                )
+            }
+        )
+    }
+
+    override suspend fun verifyPaymentReceipt(
+        screenshotDataUrl: String,
+        expectedAmountINR: Int,
+        expectedUpiId: String
+    ): PaymentReceiptResult {
+        val bitmap = ImageUtils.decodeDataUrlBitmap(screenshotDataUrl)
+            ?: throw IllegalArgumentException("Could not decode the payment screenshot.")
+
+        val safeUpi = expectedUpiId.ifBlank { "not specified" }
+        val prompt = content {
+            image(bitmap)
+            text(
+                "Expected payment amount: INR $expectedAmountINR. Expected receiver UPI: $safeUpi. " +
+                    "Verify if this is a successful completed UPI payment receipt and extract the exact 12-digit UTR / UPI Ref No."
+            )
+        }
+
+        val jsonText = withTimeout(PRIMARY_TIMEOUT_MS) {
+            val buffer = StringBuilder()
+            receiptModel.generateContentStream(prompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) buffer.append(delta)
+            }
+            buffer.toString()
+        }
+        if (jsonText.isBlank()) {
+            throw IllegalStateException("Could not read payment receipt clearly. Upload a clear full screenshot.")
+        }
+        val json = JSONObject(jsonText)
+        val rawUtr = json.optString("detectedUtr", "").filter(Char::isDigit)
+        val amount = json.optInt("detectedAmountINR", 0).takeIf { it > 0 }
+        return PaymentReceiptResult(
+            isGenuineReceipt = json.optBoolean("isGenuineReceipt", false),
+            isSuccessStatus = json.optBoolean("isSuccessStatus", false),
+            detectedAmountINR = amount,
+            detectedUtr = rawUtr,
+            detectedReceiver = json.optString("detectedReceiver", "UNKNOWN"),
+            summary = json.optString("summary", "Receipt scanned.")
         )
     }
 }

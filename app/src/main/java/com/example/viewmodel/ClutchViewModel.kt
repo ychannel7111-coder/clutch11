@@ -13,6 +13,7 @@ import com.example.data.EconomyConfig
 import com.example.data.FirebaseAiScreenshotVerifier
 import com.example.data.MatchItem
 import com.example.data.NewMatchDraft
+import com.example.data.PaymentReceiptResult
 import com.example.data.ReportPreset
 import com.example.data.ScreenshotAiVerifier
 import com.example.data.SessionStore
@@ -75,7 +76,10 @@ data class ClutchUiState(
     val aiCheckResult: AiVerificationResult? = null,
     val adminAiCheckingKey: String? = null,
     val adminAiResults: Map<String, AiVerificationResult> = emptyMap(),
-    val playProActive: Boolean = false
+    val playProActive: Boolean = false,
+    val proReceiptScanning: Boolean = false,
+    val proReceiptResult: PaymentReceiptResult? = null,
+    val proSubmitting: Boolean = false
 ) {
     val currentUser: UserProfile
         get() {
@@ -604,8 +608,161 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun openReportModal(preset: ReportPreset = ReportPreset()) =
         _uiState.update { it.copy(reportModalOpen = true, reportPreset = preset) }
     fun closeReportModal() = _uiState.update { it.copy(reportModalOpen = false) }
-    fun openProModal() = _uiState.update { it.copy(proModalOpen = true) }
-    fun closeProModal() = _uiState.update { it.copy(proModalOpen = false) }
+    fun openProModal() = _uiState.update {
+        it.copy(proModalOpen = true, proReceiptScanning = false, proReceiptResult = null, proSubmitting = false)
+    }
+
+    fun closeProModal() = _uiState.update {
+        it.copy(proModalOpen = false, proReceiptScanning = false, proReceiptResult = null, proSubmitting = false)
+    }
+
+    fun clearProReceiptResult() = _uiState.update { it.copy(proReceiptResult = null) }
+
+    fun scanProPaymentReceipt(dataUrl: String, onUtrDetected: (String) -> Unit) {
+        val state = _uiState.value
+        val expectedPrice = state.db.economy.proPriceINR
+        val expectedUpi = state.db.economy.proPaymentUrl.trim()
+        viewModelScope.launch {
+            _uiState.update { it.copy(proReceiptScanning = true, proReceiptResult = null) }
+            try {
+                val res = aiVerifier.verifyPaymentReceipt(
+                    screenshotDataUrl = dataUrl,
+                    expectedAmountINR = expectedPrice,
+                    expectedUpiId = expectedUpi
+                )
+                _uiState.update { it.copy(proReceiptScanning = false, proReceiptResult = res) }
+                if (res.detectedUtr.isNotBlank()) {
+                    onUtrDetected(res.detectedUtr)
+                }
+                if (!res.isGenuineReceipt || !res.isSuccessStatus) {
+                    showToast("Payment screenshot does not show a completed transfer.", ToastType.ERROR)
+                } else if ((res.detectedAmountINR ?: 0) < expectedPrice) {
+                    showToast("Receipt amount must be at least ₹$expectedPrice.", ToastType.ERROR)
+                } else {
+                    showToast("Receipt verified ✓ Tap Submit to finish.")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(proReceiptScanning = false) }
+                showToast(e.message ?: "Could not read receipt cleanly.", ToastType.ERROR)
+            }
+        }
+    }
+
+    fun submitProUpiRequest(
+        utrInput: String,
+        screenshotDataUrl: String?,
+        onSuccess: () -> Unit
+    ) {
+        val state = _uiState.value
+        val s = state.session ?: return
+        val expectedPrice = state.db.economy.proPriceINR
+
+        if (state.db.proRequests.any { it.userId == state.currentUser.id && it.status == "PENDING" }) {
+            showToast("You already have a pending PRO request under review.", ToastType.INFO)
+            return
+        }
+
+        val cleanUtr = utrInput.trim().replace(" ", "").uppercase(Locale.US)
+        if (cleanUtr.length !in 10..26 || !Regex("^[A-Z0-9]+$").matches(cleanUtr)) {
+            showToast("Enter a valid 12-digit UTR / Transaction ID.", ToastType.ERROR)
+            return
+        }
+        if (screenshotDataUrl.isNullOrBlank()) {
+            showToast("Please upload your payment receipt screenshot first.", ToastType.ERROR)
+            return
+        }
+
+        val dupUtr = state.db.proRequests.any {
+            it.utr.replace(" ", "").equals(cleanUtr, ignoreCase = true)
+        }
+        if (dupUtr) {
+            showToast("This UTR number has already been submitted by another user!", ToastType.ERROR)
+            return
+        }
+
+        val imgHash = AntiCheatHelper.screenshotSha256(screenshotDataUrl)?.take(12).orEmpty()
+        if (imgHash.isNotBlank() && state.db.proRequests.any { it.proofHash.equals(imgHash, ignoreCase = true) }) {
+            showToast("Duplicate payment screenshot detected! Upload your own original receipt.", ToastType.ERROR)
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(proSubmitting = true) }
+            try {
+                val receipt = state.proReceiptResult ?: aiVerifier.verifyPaymentReceipt(
+                    screenshotDataUrl = screenshotDataUrl,
+                    expectedAmountINR = expectedPrice,
+                    expectedUpiId = state.db.economy.proPaymentUrl.trim()
+                ).also { scanned ->
+                    _uiState.update { it.copy(proReceiptResult = scanned) }
+                }
+
+                if (!receipt.isGenuineReceipt || !receipt.isSuccessStatus) {
+                    _uiState.update { it.copy(proSubmitting = false) }
+                    showToast("Rejected: Screenshot does not show a completed UPI payment.", ToastType.ERROR)
+                    return@launch
+                }
+                val paidAmt = receipt.detectedAmountINR ?: 0
+                if (paidAmt < expectedPrice) {
+                    _uiState.update { it.copy(proSubmitting = false) }
+                    showToast("Rejected: Receipt shows ₹$paidAmt instead of ₹$expectedPrice.", ToastType.ERROR)
+                    return@launch
+                }
+                if (receipt.detectedUtr.isNotBlank()) {
+                    val dupDetected = state.db.proRequests.any {
+                        it.utr.replace(" ", "").equals(receipt.detectedUtr, ignoreCase = true)
+                    }
+                    if (dupDetected) {
+                        _uiState.update { it.copy(proSubmitting = false) }
+                        showToast("This receipt's UTR (${receipt.detectedUtr}) was already used!", ToastType.ERROR)
+                        return@launch
+                    }
+                    val digitsOnlyInput = cleanUtr.filter(Char::isDigit)
+                    if (!cleanUtr.contains(receipt.detectedUtr) &&
+                        !receipt.detectedUtr.contains(cleanUtr) &&
+                        digitsOnlyInput != receipt.detectedUtr
+                    ) {
+                        _uiState.update { it.copy(proSubmitting = false) }
+                        showToast(
+                            "UTR mismatch! Screenshot shows ${receipt.detectedUtr}, not $cleanUtr.",
+                            ToastType.ERROR
+                        )
+                        return@launch
+                    }
+                }
+
+                val finalUtr = receipt.detectedUtr.ifBlank { cleanUtr }
+                val payloadUtr = buildString {
+                    append(finalUtr)
+                    if (imgHash.isNotBlank()) append(" [H:$imgHash]")
+                    append(" [V:1]")
+                }
+                val res = repo.submitProRequest(
+                    accessToken = s.accessToken,
+                    userId = state.currentUser.id,
+                    ign = state.currentUser.ign,
+                    amountINR = expectedPrice,
+                    utrPayload = payloadUtr
+                )
+                _uiState.update { it.copy(proSubmitting = false) }
+                if (!res.ok) {
+                    showToast(res.message.ifBlank { "Could not submit PRO request." }, ToastType.ERROR)
+                    return@launch
+                }
+                closeProModal()
+                refreshCloudData(s)
+                showToast("PRO request submitted! Admin will approve after checking ₹$expectedPrice.")
+                onSuccess()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(proSubmitting = false) }
+                showToast(e.message ?: "Receipt verification failed.", ToastType.ERROR)
+            }
+        }
+    }
     fun openReferModal() = _uiState.update { it.copy(referModalOpen = true) }
     fun closeReferModal() = _uiState.update { it.copy(referModalOpen = false) }
 

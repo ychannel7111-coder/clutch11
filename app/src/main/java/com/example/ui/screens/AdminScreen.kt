@@ -107,6 +107,7 @@ fun AdminScreen(
     adminAiCheckingKey: String? = null,
     adminAiResults: Map<String, AiVerificationResult> = emptyMap(),
     onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit = { _, _, _, _, _, _ -> },
+    onCopy: (text: String, label: String) -> Unit = { _, _ -> },
     contentPadding: PaddingValues
 ) {
     BackHandler(onBack = onBack)
@@ -444,6 +445,60 @@ fun AdminScreen(
                                     .testTag("admin_save_admob_ids_button")
                             ) {
                                 Text("SAVE ADMOB SETTINGS", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    var upiIdInput by remember(db.economy.proPaymentUrl) {
+                        mutableStateOf(db.economy.proPaymentUrl)
+                    }
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "PRO UPI PAYMENT (WHATSAPP APK MODE)",
+                                style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "Enter your PhonePe / GPay UPI ID to accept ₹${db.economy.proPriceINR} PRO payments with screenshot + UTR check. Clear this box before Play Store upload to use Google Play Billing.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            OutlinedTextField(
+                                value = upiIdInput,
+                                onValueChange = { upiIdInput = it },
+                                label = { Text("Your UPI ID (e.g. 9876543210@ybl)") },
+                                placeholder = { Text("yourname@oksbi") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("admin_upi_id_input")
+                            )
+                            Button(
+                                onClick = {
+                                    onUpdateEconomy(db.economy.copy(proPaymentUrl = upiIdInput.trim()))
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Emerald600,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_save_upi_button")
+                            ) {
+                                Text("SAVE PRO UPI ID", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -1023,24 +1078,38 @@ fun AdminScreen(
                         border = BorderStroke(1.dp, Amber400.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "₹${pr.amountINR} PRO • ${pr.ign}",
-                                    style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
-                                )
-                                Text(
-                                    "Ref / Order ID: ${pr.utr} • ${pr.status}",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
-                                )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "₹${pr.amountINR} PRO • ${pr.ign}",
+                                        style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                                    )
+                                    Text(
+                                        "UTR: ${pr.utr} • ${pr.status}",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Amber300)
+                                    )
+                                    if (pr.receiptVerified) {
+                                        Text(
+                                            "Receipt Checked ✓ (Unique Screenshot & ₹${pr.amountINR})",
+                                            style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
+                                        )
+                                    }
+                                }
+                                SmallActionButton("Copy UTR", Surface800, Color.White) {
+                                    onCopy(pr.utr, "UTR Number")
+                                }
                             }
                             if (pr.status == "PENDING") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SmallActionButton("Approve", Emerald600, Color.White) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SmallActionButton("Approve PRO", Emerald600, Color.White) {
                                         onHandlePro(pr.id, "APPROVE")
                                     }
                                     SmallActionButton("Reject", Red600.copy(alpha = 0.22f), Red400) {

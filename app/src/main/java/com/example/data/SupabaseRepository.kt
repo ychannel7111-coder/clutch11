@@ -516,15 +516,24 @@ class SupabaseRepository {
             val proRequests = buildList {
                 for (i in 0 until proArr.length()) {
                     val p = proArr.optJSONObject(i) ?: continue
+                    val rawUtr = p.optString("utr", "")
+                    val hashMatch = Regex("\\s*\\[H:([A-Za-z0-9]+)\\]").find(rawUtr)
+                    val verifiedFlag = rawUtr.contains("[V:1]")
+                    val cleanUtr = rawUtr
+                        .replace(Regex("\\s*\\[H:[A-Za-z0-9]+\\]"), "")
+                        .replace(Regex("\\s*\\[V:[01]\\]"), "")
+                        .trim()
                     add(
                         ProRequest(
                             id = p.optString("id", ""),
                             userId = p.optString("user_id", ""),
                             ign = p.optString("ign", ""),
                             amountINR = p.optInt("amount_inr", 49),
-                            utr = p.optString("utr", ""),
+                            utr = cleanUtr,
                             status = p.optString("status", "PENDING"),
-                            createdAt = formatDateShort(p.optString("created_at", ""))
+                            createdAt = formatDateShort(p.optString("created_at", "")),
+                            proofHash = hashMatch?.groupValues?.getOrNull(1).orEmpty(),
+                            receiptVerified = verifiedFlag
                         )
                     )
                 }
@@ -626,6 +635,61 @@ class SupabaseRepository {
                     RpcOutcome(json.optBoolean("ok", false), json.optString("message", ""))
                 } else {
                     RpcOutcome(true, "")
+                }
+            }
+        } catch (e: Exception) {
+            RpcOutcome(false, e.message ?: "Network error")
+        }
+    }
+
+    suspend fun submitProRequest(
+        accessToken: String,
+        userId: String,
+        ign: String,
+        amountINR: Int,
+        utrPayload: String
+    ): RpcOutcome = withContext(Dispatchers.IO) {
+        val rpcTwoParams = JSONObject()
+            .put("p_utr", utrPayload)
+            .put("p_amount_inr", amountINR)
+        val firstTry = callRpc(accessToken, "submit_pro_request", rpcTwoParams)
+        if (firstTry.ok) return@withContext firstTry
+
+        val errLower = firstTry.message.lowercase(Locale.US)
+        val missingFn = "could not find" in errLower || "pgrst202" in errLower || "404" in errLower
+        if (!missingFn) return@withContext firstTry
+
+        val secondTry = callRpc(
+            accessToken,
+            "submit_pro_request",
+            JSONObject().put("p_utr", utrPayload)
+        )
+        if (secondTry.ok) return@withContext secondTry
+
+        // Fallback to direct PostgREST insert on pro_requests if RLS permits
+        try {
+            val payload = JSONObject()
+                .put("user_id", userId)
+                .put("ign", ign)
+                .put("amount_inr", amountINR)
+                .put("utr", utrPayload)
+                .put("status", "PENDING")
+            val request = Request.Builder()
+                .url("$baseUrl/rest/v1/pro_requests")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $accessToken")
+                .addHeader("Content-Type", "application/json")
+                .addHeader("Prefer", "return=minimal")
+                .post(payload.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    RpcOutcome(true, "")
+                } else {
+                    val raw = response.body?.string().orEmpty()
+                    val msg = raw.toJsonObjectOrNull()?.optString("message", "").orEmpty()
+                        .ifBlank { "Could not submit PRO request (${response.code})." }
+                    RpcOutcome(false, msg)
                 }
             }
         } catch (e: Exception) {
