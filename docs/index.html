@@ -437,6 +437,14 @@
         }
       });
 
+      let downloadedSizeLabel = "Download Clutch11 APK (v3.0)";
+      btn.addEventListener("click", function () {
+        btnText.textContent = "Starting Download... Please wait";
+        setTimeout(() => {
+          btnText.textContent = downloadedSizeLabel;
+        }, 5000);
+      });
+
       fetch("https://api.github.com/repos/ychannel7111-coder/clutch11/releases/latest")
         .then((res) => {
           if (!res.ok) throw new Error("not-ready");
@@ -449,7 +457,8 @@
             btn.href = apk.browser_download_url;
             const mb = (apk.size / (1024 * 1024)).toFixed(1);
             sizePill.textContent = mb + " MB APK";
-            btnText.textContent = "Download Clutch11 APK (" + mb + " MB)";
+            downloadedSizeLabel = "Download Clutch11 APK (" + mb + " MB)";
+            btnText.textContent = downloadedSizeLabel;
             badge.textContent = "Ready • Fast Direct Download";
           }
         })
