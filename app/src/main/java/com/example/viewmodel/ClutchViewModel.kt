@@ -758,6 +758,17 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun confirmJoinWithTeam(match: MatchItem, teamName: String, players: List<String>) {
         val state = _uiState.value
         val s = state.session ?: return
+        val selfPid = state.currentUser.playerId.trim()
+        if (state.currentUser.role != "admin") {
+            if (!Regex("^\\d{8,12}$").matches(selfPid)) {
+                showToast("Set your valid 8–12 digit BGMI Player ID in Profile before joining!", ToastType.ERROR)
+                return
+            }
+            if (state.db.bannedPlayerIds.contains(selfPid)) {
+                showToast("Your BGMI Player ID is banned for Fair Play violations.", ToastType.ERROR)
+                return
+            }
+        }
         val normalizedPlayers = players.map(AntiCheatHelper::normalizeIgn).filter { it.isNotBlank() }
         if (normalizedPlayers.isEmpty()) {
             showToast("Enter at least 1 valid IGN.", ToastType.ERROR)
@@ -803,10 +814,23 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         }
         openJoinModal(null)
         viewModelScope.launch {
+            val netTag = AntiCheatHelper.fetchAnonymizedNetworkTag(match.id)
+            if (netTag.isNotBlank() && state.db.economy.antiCollusionStrict) {
+                val sameNetUid = AntiCheatHelper.findSameNetworkUser(latestMatch, state.currentUser.id, netTag)
+                if (sameNetUid != null) {
+                    showToast(
+                        "Anti-Teaming: Another squad is already joined from this same Wi-Fi/Hotspot!",
+                        ToastType.ERROR
+                    )
+                    return@launch
+                }
+            }
+            val cleanBaseTeam = teamName.trim().uppercase(Locale.US).ifBlank { state.currentUser.ign }
+            val taggedTeamName = if (netTag.isNotBlank()) "$cleanBaseTeam [N:$netTag]" else cleanBaseTeam
             val playersArr = JSONArray().apply { normalizedPlayers.forEach { put(it) } }
             val params = JSONObject()
                 .put("p_match_id", match.id)
-                .put("p_team_name", teamName.trim().uppercase(Locale.US))
+                .put("p_team_name", taggedTeamName)
                 .put("p_players", playersArr)
             val res = repo.callRpc(s.accessToken, "join_match", params)
             if (!res.ok) {

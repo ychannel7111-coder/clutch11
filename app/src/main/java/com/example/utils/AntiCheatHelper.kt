@@ -3,8 +3,13 @@ package com.example.utils
 import com.example.data.ClutchDb
 import com.example.data.JoinedTeam
 import com.example.data.MatchItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 data class CollusionPairAlert(
     val uidA: String,
@@ -16,8 +21,46 @@ data class CollusionPairAlert(
 
 object AntiCheatHelper {
 
+    private val netClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(2500, TimeUnit.MILLISECONDS)
+            .readTimeout(2500, TimeUnit.MILLISECONDS)
+            .callTimeout(3000, TimeUnit.MILLISECONDS)
+            .build()
+    }
+
     fun normalizeIgn(raw: String): String =
         raw.trim().uppercase(Locale.US).replace(Regex("\\s+"), " ")
+
+    /**
+     * Computes a one-way salted 8-character hash of the player's current public IP
+     * for same-Wi-Fi / hotspot anti-teaming checks without ever storing raw IP addresses.
+     */
+    suspend fun fetchAnonymizedNetworkTag(matchId: String): String = withContext(Dispatchers.IO) {
+        try {
+            val req = Request.Builder()
+                .url("https://api.ipify.org?format=text")
+                .get()
+                .build()
+            netClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext ""
+                val ip = resp.body?.string()?.trim().orEmpty()
+                if (ip.length < 7 || ip.length > 64) return@withContext ""
+                val digest = MessageDigest.getInstance("SHA-256")
+                    .digest("c11_${matchId}_$ip".toByteArray(Charsets.UTF_8))
+                digest.take(4).joinToString("") { "%02X".format(it) }
+            }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun findSameNetworkUser(match: MatchItem, selfUserId: String, netTag: String): String? {
+        if (netTag.isBlank()) return null
+        return match.joinedTeams.entries.firstOrNull { (uid, team) ->
+            uid != selfUserId && team.networkTag.isNotBlank() && team.networkTag.equals(netTag, ignoreCase = true)
+        }?.key
+    }
 
     fun screenshotSha256(dataUrl: String?): String? {
         val raw = dataUrl?.trim()?.takeIf { it.isNotBlank() } ?: return null
@@ -36,10 +79,6 @@ object AntiCheatHelper {
         team?.players?.forEach { normalizeIgn(it).takeIf(String::isNotBlank)?.let(::add) }
     }
 
-    /**
-     * Collects all IGNs that [uid] or [candidateIgns] have played alongside on the SAME squad
-     * across previous matches in [db].
-     */
     private fun historicalSquadCircleFor(
         uid: String,
         candidateIgns: Set<String>,
@@ -60,10 +99,6 @@ object AntiCheatHelper {
         return circle
     }
 
-    /**
-     * Returns the conflicting IGN if any player in [candidatePlayers] is already registered
-     * under another team slot in [match].
-     */
     fun findDuplicateIgnInMatch(
         match: MatchItem,
         selfUserId: String,
@@ -82,11 +117,6 @@ object AntiCheatHelper {
         return null
     }
 
-    /**
-     * Checks if [selfUserId] / [candidatePlayers] share past-squad teammate history OR
-     * repeat Top-3 co-lobby collusion history with an existing squad in [match].
-     * Returns a user-facing rejection reason if strict collusion lock triggers.
-     */
     fun findFriendCollusionConflict(
         match: MatchItem,
         selfUserId: String,
@@ -106,14 +136,12 @@ object AntiCheatHelper {
             val otherIgns = teamIgnsFor(otherUid, otherTeam, usersById)
             val otherCircle = historicalSquadCircleFor(otherUid, otherIgns, match.id, db)
 
-            // 1. Past teammates splitting into 2 separate squads in the same lobby
             val sharedPastFriend = (selfCircle intersect otherIgns).firstOrNull()
                 ?: (otherCircle intersect selfIgns).firstOrNull()
             if (sharedPastFriend != null) {
                 return "Anti-Collusion Lock: Past teammate '$sharedPastFriend' is linked with another squad already in this lobby."
             }
 
-            // 2. Two squads that co-played >= 2 earlier matches AND both finished Top 3 together
             val repeatTopCoFinishCount = db.matches.count { past ->
                 if (past.id == match.id) return@count false
                 if (!past.joinedUserIds.contains(selfUserId) || !past.joinedUserIds.contains(otherUid)) return@count false
@@ -128,10 +156,6 @@ object AntiCheatHelper {
         return null
     }
 
-    /**
-     * Returns the conflicting userId if [candidateScreenshot] has the exact same SHA-256
-     * as another team's uploaded proof in the same match.
-     */
     fun findDuplicateScreenshotUser(
         match: MatchItem,
         selfUserId: String,
@@ -143,9 +167,6 @@ object AntiCheatHelper {
         }?.key
     }
 
-    /**
-     * Detects pairs of squads inside [match] showing signs of 8-man collusion / location sharing.
-     */
     fun findColludingPairsInMatch(match: MatchItem, db: ClutchDb): List<CollusionPairAlert> {
         val usersById = db.users.associate { it.id to it.ign }
         val uids = match.joinedUserIds
@@ -165,20 +186,23 @@ object AntiCheatHelper {
 
                 val reasons = mutableListOf<String>()
 
-                // Duplicate proof screenshot
+                if (teamA?.networkTag?.isNotBlank() == true &&
+                    teamA.networkTag.equals(teamB?.networkTag, ignoreCase = true)
+                ) {
+                    reasons += "Same Wi-Fi / Hotspot network in same match"
+                }
+
                 val hashA = screenshotSha256(teamA?.screenshot)
                 val hashB = screenshotSha256(teamB?.screenshot)
                 if (hashA != null && hashA == hashB) {
                     reasons += "Identical winner screenshot shared"
                 }
 
-                // Overlapping current roster IGN
                 val overlapNow = (ignsA intersect ignsB).firstOrNull()
                 if (overlapNow != null) {
                     reasons += "Shared IGN '$overlapNow' in both slots"
                 }
 
-                // Shared past-match teammate history (8-player split squads)
                 val circleA = historicalSquadCircleFor(uidA, ignsA, match.id, db)
                 val circleB = historicalSquadCircleFor(uidB, ignsB, match.id, db)
                 val sharedPast = (circleA intersect ignsB).firstOrNull() ?: (circleB intersect ignsA).firstOrNull()
@@ -186,7 +210,6 @@ object AntiCheatHelper {
                     reasons += "Past squadmates (linked via $sharedPast)"
                 }
 
-                // Frequent co-lobby + Top-3 finish
                 val sharedMatchCount = db.matches.count { m ->
                     m.joinedUserIds.contains(uidA) && m.joinedUserIds.contains(uidB)
                 }
@@ -196,7 +219,6 @@ object AntiCheatHelper {
                     reasons += "Joined $sharedMatchCount matches together & both Top 3"
                 }
 
-                // Open report naming both squads
                 val linkedReport = db.hackerReports.firstOrNull { rep ->
                     rep.status == "OPEN" && (
                         (ignsA.any { normalizeIgn(rep.suspectIgn) == it } &&
@@ -223,9 +245,6 @@ object AntiCheatHelper {
         return pairs
     }
 
-    /**
-     * Computes live anti-teaming & integrity alerts for a single team inside [match].
-     */
     fun computeTeamAlerts(
         match: MatchItem,
         uid: String,
@@ -236,7 +255,14 @@ object AntiCheatHelper {
         val usersById = db.users.associate { it.id to it.ign }
         val userIgns = teamIgnsFor(uid, team, usersById)
 
-        // 1. Duplicate screenshot across two different slots in the same match
+        if (team?.networkTag?.isNotBlank() == true) {
+            val sameNetUid = findSameNetworkUser(match, uid, team.networkTag)
+            if (sameNetUid != null) {
+                val otherName = usersById[sameNetUid] ?: "another squad"
+                alerts += "Same Wi-Fi / Hotspot network as $otherName"
+            }
+        }
+
         if (!team?.screenshot.isNullOrBlank()) {
             val dupUid = findDuplicateScreenshotUser(match, uid, team?.screenshot)
             if (dupUid != null) {
@@ -245,7 +271,6 @@ object AntiCheatHelper {
             }
         }
 
-        // 2. Overlapping player IGN across two different slots in the same match
         val dupIgn = findDuplicateIgnInMatch(
             match = match,
             selfUserId = uid,
@@ -256,7 +281,6 @@ object AntiCheatHelper {
             alerts += "Player '$dupIgn' appears in multiple slots"
         }
 
-        // 3. Open Teaming or Fair Play reports against any IGN in this squad
         val openReports = db.hackerReports.filter { rep ->
             rep.status == "OPEN" && (
                 normalizeIgn(rep.suspectIgn) in userIgns ||
@@ -277,7 +301,6 @@ object AntiCheatHelper {
             }
         }
 
-        // 4. Pairwise collusion flags involving this team
         val pairReasons = findColludingPairsInMatch(match, db)
             .filter { it.uidA == uid || it.uidB == uid }
             .map { pair ->

@@ -24,7 +24,8 @@ data class JoinedTeam(
     val rank: String = "",
     val kills: String = "",
     val screenshot: String? = null,
-    val verified: Boolean = false
+    val verified: Boolean = false,
+    val networkTag: String = ""
 )
 
 data class MatchItem(

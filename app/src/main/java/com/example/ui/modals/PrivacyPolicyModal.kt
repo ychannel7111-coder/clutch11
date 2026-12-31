@@ -106,7 +106,7 @@ fun PrivacyPolicyModal(onClose: () -> Unit) {
                     )
                     PolicySection(
                         title = "5. Anti-Cheat & Fair Play",
-                        body = "Emulators (in mobile lobbies), hacks, config files, teaming, and edited screenshots lead to permanent Player ID bans and forfeited rewards."
+                        body = "Emulators (in mobile lobbies), hacks, config files, same-network multi-squad teaming, and edited screenshots lead to permanent Player ID bans and forfeited rewards. One-way anonymized network hashes may be checked during match entry strictly to prevent teaming (raw IPs are never stored)."
                     )
                     PolicySection(
                         title = "6. Account & Data Deletion",

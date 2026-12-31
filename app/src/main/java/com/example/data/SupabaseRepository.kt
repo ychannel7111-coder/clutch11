@@ -339,13 +339,22 @@ class SupabaseRepository {
                             }
                         }
                         val shot = if (e.isNull("screenshot_url")) null else e.optString("screenshot_url", "").ifBlank { null }
+                        val rawTeamName = e.optString("team_name", "")
+                        val netMatch = Regex("\\s*\\[N:([A-Za-z0-9]+)\\]\\s*$").find(rawTeamName)
+                        val cleanTeamName = if (netMatch != null) {
+                            rawTeamName.removeRange(netMatch.range).trim()
+                        } else {
+                            rawTeamName
+                        }
+                        val netTag = netMatch?.groupValues?.getOrNull(1).orEmpty()
                         teams[eUid] = JoinedTeam(
-                            teamName = e.optString("team_name", ""),
+                            teamName = cleanTeamName,
                             players = players,
                             rank = e.optString("rank_achieved", ""),
                             kills = if (e.isNull("kills")) "" else e.optString("kills", ""),
                             screenshot = shot,
-                            verified = e.optBoolean("verified", false)
+                            verified = e.optBoolean("verified", false),
+                            networkTag = netTag
                         )
                     }
 

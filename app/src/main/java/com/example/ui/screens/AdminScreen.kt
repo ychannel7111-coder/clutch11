@@ -642,7 +642,7 @@ fun AdminScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
                                 )
                                 Text(
-                                    text = "Blocks past squadmates and repeat co-Top-3 pairs from joining the same match as separate squads.",
+                                    text = "Blocks same Wi-Fi/hotspot networks, past squadmates, and repeat co-Top-3 pairs from joining the same match as separate squads.",
                                     style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                                 )
                             }
@@ -1532,8 +1532,14 @@ private fun AdminMatchRow(
                                                 )
                                             } else {
                                                 SmallActionButton("Verify", BrandOrange, Color.White) {
-                                                    if (teamingAlerts.isNotEmpty()) {
-                                                        confirmFlaggedVerify = Triple(uid, teamLabel, teamingAlerts)
+                                                    val verifyWarnings = buildList {
+                                                        if (team?.screenshot.isNullOrBlank()) {
+                                                            add("No match result screenshot uploaded yet.")
+                                                        }
+                                                        addAll(teamingAlerts)
+                                                    }
+                                                    if (verifyWarnings.isNotEmpty()) {
+                                                        confirmFlaggedVerify = Triple(uid, teamLabel, verifyWarnings)
                                                     } else {
                                                         onVerifyWinner(match.id, uid, 50)
                                                     }
