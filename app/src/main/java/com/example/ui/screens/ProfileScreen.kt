@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -90,6 +91,7 @@ fun ProfileScreen(
     onOpenRefer: () -> Unit,
     onOpenReport: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenGuide: () -> Unit = {},
     onLogout: () -> Unit,
     onDeleteAccount: () -> Unit,
     contentPadding: PaddingValues
@@ -377,6 +379,19 @@ fun ProfileScreen(
                     testTag = "profile_admin_card"
                 )
             }
+        }
+
+        item {
+            ActionRowCard(
+                title = "App Guide & Benefits (6 Languages)",
+                subtitle = "English • हिंदी • मराठी • ಕನ್ನಡ • తెలుగు • தமிழ்",
+                icon = Icons.Rounded.Translate,
+                accent = Amber400,
+                bg = Surface850,
+                border = Amber400.copy(alpha = 0.35f),
+                onClick = onOpenGuide,
+                testTag = "profile_guide_card"
+            )
         }
 
         item {

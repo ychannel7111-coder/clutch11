@@ -71,6 +71,7 @@ data class ClutchUiState(
     val referModalOpen: Boolean = false,
     val notifModalOpen: Boolean = false,
     val privacyModalOpen: Boolean = false,
+    val guideModalOpen: Boolean = false,
     val proofUploading: Boolean = false,
     val aiChecking: Boolean = false,
     val aiCheckResult: AiVerificationResult? = null,
@@ -765,6 +766,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun openReferModal() = _uiState.update { it.copy(referModalOpen = true) }
     fun closeReferModal() = _uiState.update { it.copy(referModalOpen = false) }
+    fun openGuideModal() = _uiState.update { it.copy(guideModalOpen = true) }
+    fun closeGuideModal() = _uiState.update { it.copy(guideModalOpen = false) }
 
     fun openNotifications() {
         _uiState.update { state ->

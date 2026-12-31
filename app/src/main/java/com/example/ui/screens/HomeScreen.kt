@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
@@ -106,6 +107,7 @@ fun HomeScreen(
     onToggleJoin: (MatchItem) -> Unit,
     onGoToMyMatches: () -> Unit,
     onOpenTools: () -> Unit,
+    onOpenGuide: () -> Unit = {},
     onWatchLive: (MatchItem) -> Unit,
     onOpenPrizeBreakup: (MatchItem) -> Unit,
     onShareMatch: (MatchItem) -> Unit,
@@ -182,6 +184,60 @@ fun HomeScreen(
                     testTag = "home_open_tools_card",
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+
+        // New Player Guide & 6-Language Switcher Card
+        item {
+            Surface(
+                color = Surface850,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, Amber400.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenGuide)
+                    .testTag("home_open_guide_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .background(Amber400.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Translate,
+                            contentDescription = "New Player Guide & Languages",
+                            tint = Amber400,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "New Player Guide & Benefits",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                        Text(
+                            text = "English • हिंदी • मराठी • ಕನ್ನಡ • తెలుగు • தமிழ்",
+                            style = MaterialTheme.typography.bodySmall.copy(color = Amber300, fontSize = 11.5.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = Zinc400
+                    )
+                }
             }
         }
 

@@ -275,6 +275,62 @@
       color: #d4d4d8;
     }
 
+    .guide-box {
+      background: var(--card);
+      border: 1px solid rgba(251, 191, 36, 0.38);
+      border-radius: 18px;
+      padding: 18px;
+      margin-top: 22px;
+    }
+    .lang-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .lang-btn {
+      flex-shrink: 0;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #fff;
+    }
+    .guide-subcard {
+      background: var(--bg-accent);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+    .guide-subcard h3 {
+      margin: 0 0 6px;
+      font-size: 14.5px;
+      color: var(--amber);
+    }
+    .guide-subcard ul, .guide-subcard p {
+      margin: 0;
+      font-size: 13.5px;
+      color: #e4e4e7;
+    }
+    .guide-subcard ul {
+      padding-left: 18px;
+    }
+    .guide-subcard li {
+      margin-bottom: 5px;
+    }
+
     .disclaimer {
       margin-top: 22px;
       padding: 14px 16px;
@@ -402,6 +458,19 @@
       </div>
     </div>
 
+    <div class="guide-box" id="guide">
+      <h2 class="section-title" style="margin-top: 0;">New Player Guide &amp; Benefits (6 Languages)</h2>
+      <div class="lang-bar" role="tablist" aria-label="Choose Guide Language">
+        <button class="lang-btn active" type="button" data-lang="en">English</button>
+        <button class="lang-btn" type="button" data-lang="hi">हिंदी</button>
+        <button class="lang-btn" type="button" data-lang="mr">मराठी</button>
+        <button class="lang-btn" type="button" data-lang="kn">ಕನ್ನಡ</button>
+        <button class="lang-btn" type="button" data-lang="te">తెలుగు</button>
+        <button class="lang-btn" type="button" data-lang="ta">தமிழ்</button>
+      </div>
+      <div id="guideContent"></div>
+    </div>
+
     <div class="disclaimer">
       <strong>Disclaimer:</strong> Clutch11 is an independent community esports companion app and is not affiliated with, endorsed by, or sponsored by KRAFTON, Inc. or Battlegrounds Mobile India (BGMI). All matches use free virtual coins only.
     </div>
@@ -462,9 +531,136 @@
             badge.textContent = "Ready • Fast Direct Download";
           }
         })
-        .catch(() => {
-          // Keep default direct release URL active; show friendly hint only if 404 from API
+        .catch(() => {});
+
+      const guides = {
+        en: {
+          aboutT: "1. What is Clutch11?",
+          aboutB: "Clutch11 is a free BGMI community esports & custom room app. Matches run on 100% free virtual coins with zero real-money deposits.",
+          useT: "2. How to Use (4 Steps)",
+          useL: [
+            "Save your BGMI IGN & 8–12 digit Player ID in Profile.",
+            "Earn free coins from Daily Check-In, Rewarded Ads & Squad Referrals.",
+            "Join Classic/TDM matches on Home and check Room ID & Password 15 mins before start.",
+            "Upload your own unedited match screenshot to claim wins & redeem UC Packs."
+          ],
+          benT: "3. Benefits for Players",
+          benL: [
+            "Daily free custom rooms & UC giveaways with zero entry money.",
+            "Free Pro Sensitivity codes, 2F–5F Claw HUD layouts & VIP Clan Names.",
+            "Fair-play lobbies with anti-teaming & duplicate screenshot protection."
+          ]
+        },
+        hi: {
+          aboutT: "1. Clutch11 ऐप क्या है?",
+          aboutB: "Clutch11 एक फ्री BGMI कम्युनिटी ईस्पोर्ट्स और कस्टम रूम ऐप है। इसमें सभी मैच 100% फ्री वर्चुअल कॉइन्स से चलते हैं — असली पैसे जमा करने की ज़रूरत नहीं।",
+          useT: "2. ऐप कैसे इस्तेमाल करें (4 स्टेप्स)",
+          useL: [
+            "Profile में अपना सही BGMI IGN और 8–12 अंकों की Player ID सेव करें।",
+            "Daily Check-In, Rewarded Ads और दोस्तों को Invite करके फ्री कॉइन्स कमाएं।",
+            "Home से Classic/TDM मैच जॉइन करें और 15 मिनट पहले My Matches में Room ID-Password देखें।",
+            "मैच के बाद अपना असली रिजल्ट स्क्रीनशॉट अपलोड करें और Rewards से UC Packs रिडीम करें।"
+          ],
+          benT: "3. खिलाड़ियों को क्या फायदे हैं?",
+          benL: [
+            "बिना पैसे दिए रोज़ फ्री कस्टम रूम और UC गिवअवे।",
+            "फ्री Pro Sensitivity कोड्स, Claw HUD लेआउट्स और VIP क्लैन नेम्स।",
+            "एंटी-टीमिंग और डुप्लीकेट स्क्रीनशॉट प्रोटेक्शन के साथ फेयर-प्ले लॉबी।"
+          ]
+        },
+        mr: {
+          aboutT: "1. Clutch11 अ‍ॅप काय आहे?",
+          aboutB: "Clutch11 हे मोफत BGMI कम्युनिटी ईस्पोर्ट्स व कस्टम रूम अ‍ॅप आहे. सर्व सामने 100% मोफत व्हर्च्युअल कॉइन्सवर चालतात.",
+          useT: "2. अ‍ॅप कसे वापरावे (4 पायऱ्या)",
+          useL: [
+            "Profile मध्ये तुमचे BGMI नाव (IGN) आणि 8–12 अंकी Player ID सेव्ह करा.",
+            "Daily Check-In, Rewarded Ads आणि मित्रांना Invite करून मोफत कॉइन्स मिळवा.",
+            "Home वरून Classic/TDM मॅच जॉइन करा आणि 15 मिनिटे आधी Room ID-Password पहा.",
+            "मॅच झाल्यावर स्वतःचा खरा रिझल्ट स्क्रीनशॉट अपलोड करा आणि UC Packs रिडीम करा."
+          ],
+          benT: "3. खेळाडूंना होणारे फायदे",
+          benL: [
+            "कोणतेही पैसे न भरता दररोज मोफत कस्टम रूम्स व UC गिव्हअवे.",
+            "मोफत Pro Sensitivity कोड्स, Claw HUD लेआउट्स आणि VIP क्लॅन नेम्स.",
+            "अँटी-टीमिंग आणि डुप्लिकेट स्क्रीनशॉट सुरक्षेसह फेअर-प्ले लॉबी."
+          ]
+        },
+        kn: {
+          aboutT: "1. Clutch11 ಆಪ್ ಎಂದರೇನು?",
+          aboutB: "Clutch11 ಒಂದು ಉಚಿತ BGMI ಕಮ್ಯುನಿಟಿ ಇ-ಸ್ಪೋರ್ಟ್ಸ್ ಮತ್ತು ಕಸ್ಟಮ್ ರೂಮ್ ಆಪ್. ಎಲ್ಲಾ ಪಂದ್ಯಗಳು 100% ಉಚಿತ ವರ್ಚುವಲ್ ನಾಣ್ಯಗಳಿಂದ ನಡೆಯುತ್ತವೆ.",
+          useT: "2. ಆಪ್ ಬಳಸುವುದು ಹೇಗೆ (4 ಹಂತಗಳು)",
+          useL: [
+            "Profile ನಲ್ಲಿ ನಿಮ್ಮ BGMI ಹೆಸರು (IGN) ಮತ್ತು 8–12 ಅಂಕಿಯ Player ID ಉಳಿಸಿ.",
+            "Daily Check-In, Rewarded Ads ಮತ್ತು ಸ್ನೇಹಿತರನ್ನು Invite ಮಾಡಿ ಉಚಿತ ನಾಣ್ಯಗಳನ್ನು ಗಳಿಸಿ.",
+            "Classic/TDM ಪಂದ್ಯಕ್ಕೆ ಸೇರಿ 15 ನಿಮಿಷಗಳ ಮೊದಲು Room ID ಮತ್ತು Password ನೋಡಿ.",
+            "ಪಂದ್ಯದ ನಂತರ ನಿಮ್ಮ ನೈಜ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ UC Packs ಪಡೆಯಿರಿ."
+          ],
+          benT: "3. ಆಟಗಾರರಿಗೆ ಲಾಭಗಳು",
+          benL: [
+            "ಉಚಿತ ದೈನಂದಿನ ಕಸ್ಟಮ್ ರೂಮ್‌ಗಳು ಮತ್ತು UC ಗಿವ್‌ಅವೇ.",
+            "ಉಚಿತ Pro Sensitivity ಕೋಡ್‌ಗಳು, Claw HUD ಲೇಔಟ್‌ಗಳು ಮತ್ತು VIP ಕ್ಲಾನ್ ಹೆಸರುಗಳು.",
+            "ಆಂಟಿ-ಟೀಮಿಂಗ್ ಮತ್ತು ನಕಲಿ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ರಕ್ಷಣೆಯೊಂದಿಗೆ ಫೇರ್-ಪ್ಲೇ ಲಾಬಿ."
+          ]
+        },
+        te: {
+          aboutT: "1. Clutch11 యాప్ అంటే ఏమిటి?",
+          aboutB: "Clutch11 అనేది ఉచిత BGMI కమ్యూనిటీ ఇ-స్పోర్ట్స్ & కస్టమ్ రూమ్ యాప్. అన్ని మ్యాచ్‌లు 100% ఉచిత కాయిన్స్‌తో జరుగుతాయి.",
+          useT: "2. యాప్ ఎలా వాడాలి (4 దశలు)",
+          useL: [
+            "Profile లో మీ BGMI IGN మరియు 8–12 అంకెల Player ID సేవ్ చేయండి.",
+            "Daily Check-In, Rewarded Ads మరియు స్నేహితులను Invite చేసి ఉచిత కాయిన్స్ పొందండి.",
+            "Classic/TDM మ్యాచ్‌లో చేరి 15 నిమిషాల ముందు Room ID & Password చూడండి.",
+            "మ్యాచ్ తర్వాత మీ అసలైన రిజల్ట్ స్క్రీన్‌షాట్ అప్‌లోడ్ చేసి UC Packs తీసుకోండి."
+          ],
+          benT: "3. ఆటగాళ్లకు ప్రయోజనాలు",
+          benL: [
+            "డబ్బు ఖర్చు లేకుండా రోజూ ఉచిత కస్టమ్ రూమ్స్ & UC గివ్‌అవేలు.",
+            "ఉచిత Pro Sensitivity కోడ్స్, Claw HUD లేఅవుట్స్ & VIP క్లాన్ నేమ్స్.",
+            "యాంటీ-టీమింగ్ మరియు డూప్లికేట్ స్క్రీన్‌షాట్ భద్రత."
+          ]
+        },
+        ta: {
+          aboutT: "1. Clutch11 ஆப் என்றால் என்ன?",
+          aboutB: "Clutch11 என்பது இலவச BGMI கம்யூனிட்டி இ-ஸ்போர்ட்ஸ் மற்றும் கஸ்டம் ரூம் செயலி. அனைத்து போட்டிகளும் 100% இலவச காயின்களால் இயங்குகின்றன.",
+          useT: "2. எப்படி பயன்படுத்துவது (4 படிகள்)",
+          useL: [
+            "Profile-ல் உங்கள் BGMI பெயர் (IGN) மற்றும் 8–12 இலக்க Player ID-ஐ சேமிக்கவும்.",
+            "Daily Check-In, Rewarded Ads மற்றும் நண்பர்களை Invite செய்து இலவச காயின்கள் பெறவும்.",
+            "Classic/TDM போட்டியில் சேர்ந்து 15 நிமிடம் முன் Room ID & Password பார்க்கவும்.",
+            "போட்டி முடிந்ததும் உண்மையான ரிசல்ட் ஸ்கிரீன்ஷாட் பதிவேற்றி UC Packs பெறவும்."
+          ],
+          benT: "3. வீரர்களுக்கான நன்மைகள்",
+          benL: [
+            "பணம் செலவின்றி தினசரி இலவச கஸ்டம் ரூம்கள் & UC கிவ்அவே.",
+            "இலவச Pro Sensitivity கோடுகள், Claw HUD அமைப்புகள் & VIP கிளான் பெயர்கள்.",
+            "ஆன்டி-டீமிங் மற்றும் போலி ஸ்கிரீன்ஷாட் தடுப்புடன் பாதுகாப்பான லாபி."
+          ]
+        }
+      };
+
+      const guideContainer = document.getElementById("guideContent");
+      const langBtns = document.querySelectorAll(".lang-btn");
+
+      function renderGuide(code) {
+        const g = guides[code] || guides.en;
+        guideContainer.innerHTML =
+          '<div class="guide-subcard"><h3>' + g.aboutT + '</h3><p>' + g.aboutB + '</p></div>' +
+          '<div class="guide-subcard"><h3>' + g.useT + '</h3><ul>' +
+            g.useL.map((item) => '<li>' + item + '</li>').join("") +
+          '</ul></div>' +
+          '<div class="guide-subcard"><h3>' + g.benT + '</h3><ul>' +
+            g.benL.map((item) => '<li>' + item + '</li>').join("") +
+          '</ul></div>';
+      }
+
+      langBtns.forEach((b) => {
+        b.addEventListener("click", function () {
+          langBtns.forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+          renderGuide(b.getAttribute("data-lang"));
         });
+      });
+      renderGuide("en");
     })();
   </script>
 </body>

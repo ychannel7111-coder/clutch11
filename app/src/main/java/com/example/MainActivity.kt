@@ -52,6 +52,7 @@ import com.example.ui.components.ClutchBottomNav
 import com.example.ui.components.ClutchTopHeader
 import com.example.ui.components.ToastOverlay
 import com.example.ui.modals.AdRewardModal
+import com.example.ui.modals.AppGuideModal
 import com.example.ui.modals.JoinSquadModal
 import com.example.ui.modals.LiveCastModal
 import com.example.ui.modals.NotificationsModal
@@ -335,18 +336,15 @@ private fun Clutch11App(
                                     onToggleJoin = viewModel::requestJoinMatch,
                                     onGoToMyMatches = { viewModel.setActiveTab(AppTab.MY_MATCHES) },
                                     onOpenTools = { viewModel.setActiveTab(AppTab.TOOLS) },
+                                    onOpenGuide = viewModel::openGuideModal,
                                     onWatchLive = viewModel::openWatchLive,
                                     onOpenPrizeBreakup = viewModel::openPrizeModal,
                                     onShareMatch = { match ->
                                         val downloadUrl = state.db.economy.updateUrl.trim()
                                             .takeIf { com.example.utils.AppUpdateHelper.isValidHttpsUrl(it) }
-                                        val linkPart = if (downloadUrl != null) {
-                                            "\n\nDownload CLUTCH11:\n$downloadUrl"
-                                        } else {
-                                            ""
-                                        }
+                                            ?: "https://ychannel7111-coder.github.io/clutch11/"
                                         shareText(
-                                            "Join *${match.title}* (${match.mode} • ${match.map}) on CLUTCH11! Prize Pool: *${match.prizeUC} UC* — Entry FREE! Code: *${state.currentUser.referralCode}*$linkPart"
+                                            "Join *${match.title}* (${match.mode} • ${match.map}) on CLUTCH11! Prize Pool: *${match.prizeUC} UC* — Entry FREE! Code: *${state.currentUser.referralCode}*\n\nDownload CLUTCH11:\n$downloadUrl"
                                         )
                                     },
                                     contentPadding = listPadding
@@ -411,6 +409,7 @@ private fun Clutch11App(
                                     onOpenRefer = viewModel::openReferModal,
                                     onOpenReport = { viewModel.openReportModal(ReportPreset()) },
                                     onOpenPrivacy = viewModel::openPrivacyModal,
+                                    onOpenGuide = viewModel::openGuideModal,
                                     onLogout = viewModel::logout,
                                     onDeleteAccount = {
                                         viewModel.deleteAccount {
@@ -600,6 +599,10 @@ private fun Clutch11App(
 
     if (state.privacyModalOpen) {
         PrivacyPolicyModal(onClose = viewModel::closePrivacyModal)
+    }
+
+    if (state.guideModalOpen) {
+        AppGuideModal(onClose = viewModel::closeGuideModal)
     }
 
     val installedVersion = remember(context) { AppUpdateHelper.getInstalledVersion(context) }
