@@ -40,8 +40,8 @@ Create an app at `https://admob.google.com`, then replace:
   > Features:
   > - Community scrim lobbies with virtual coin entries (zero real-money deposits)
   > - One-tap Room ID copy, live notifications, and quick game launch
-  > - AI-assisted match result screenshot verification
-  > - Pro sensitivity & gyroscope presets (2F, 3F, 4F)
+  > - Automated match result screenshot verification
+  > - Pro sensitivity & gyroscope presets (2F, 3F, 4F, 5F)
   > - Weapon damage, fire-rate, and attachment loadout guide
   > - Stylish gaming name generator with one-tap copy
   > - Leaderboards, referral bonuses, and Fair Play reporting
@@ -50,8 +50,17 @@ Create an app at `https://admob.google.com`, then replace:
 
 ---
 
-## 5. Play Console Declarations (Quick Answers)
-- **Ads:** Yes, contains ads (Google AdMob rewarded video ads).
+## 5. Google Play Billing Subscription Setup
+Inside Play Console → **Monetize with Play → Products → Subscriptions**:
+- **Product ID:** `clutch11_pro_monthly`
+- **Base Plan:** Monthly auto-renewing (₹29 / month in India or equivalent local pricing)
+- **App Update URL (Admin Settings):** Use `https://play.google.com/store/apps/details?id=com.aistudio.clutch11.xktqzm` once live on Google Play.
+
+---
+
+## 6. Play Console Declarations (Quick Answers)
+- **Ads:** Yes, contains ads (Google AdMob banner & rewarded video ads).
+- **In-App Purchases:** Yes, offers `clutch11_pro_monthly` PRO subscription via Google Play Billing.
 - **App Access:** Provide one demo email/password account so Google reviewers can sign in.
-- **Data Safety:** Collects Email (Auth), User IDs/IGN (App functionality), Photos (only user-selected screenshots for match proof), Device/Ad IDs (AdMob). All encrypted in transit (HTTPS). Account deletion link provided above.
+- **Data Safety:** Collects Email (Auth), User IDs/IGN (App functionality), Photos (only user-selected screenshots for match proof), Device/Ad IDs (AdMob), Purchase History (Google Play Billing). All encrypted in transit (HTTPS). In-app **Profile → Delete Account** + web deletion link provided above.
 - **Closed Testing Requirement:** Personal Play Console accounts require **12 testers opted in for 14 continuous days** before applying for Production access.

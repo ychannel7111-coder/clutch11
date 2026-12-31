@@ -102,7 +102,7 @@ fun PrivacyPolicyModal(onClose: () -> Unit) {
                     )
                     PolicySection(
                         title = "4. Ads & Optional PRO Membership",
-                        body = "Clutch11 may display Google AdMob rewarded video ads so players can earn free virtual coins. Optional PRO upgrades use a secure hosted HTTPS payment checkout and Order ID verification by the admin."
+                        body = "Clutch11 displays Google AdMob rewarded and banner ads to support free community tournaments. Optional PRO memberships are billed securely through Google Play Billing and can be cancelled anytime in Google Play Store."
                     )
                     PolicySection(
                         title = "5. Anti-Cheat & Fair Play",
@@ -110,7 +110,7 @@ fun PrivacyPolicyModal(onClose: () -> Unit) {
                     )
                     PolicySection(
                         title = "6. Account & Data Deletion",
-                        body = "You may request deletion of your account and profile data at any time by contacting the Clutch11 admin through the app or community channel."
+                        body = "You can permanently delete your account directly from Profile → Delete Account inside the app, or request deletion online at any time."
                     )
                 }
 

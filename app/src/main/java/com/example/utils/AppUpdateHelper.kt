@@ -1,10 +1,8 @@
 package com.example.utils
 
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import android.widget.Toast
 import androidx.core.content.pm.PackageInfoCompat
 
@@ -37,53 +35,37 @@ object AppUpdateHelper {
         }
     }
 
-    fun startApkDownloadOrOpen(
-        context: Context,
-        rawUrl: String,
-        versionName: String
-    ) {
-        val url = rawUrl.trim()
-        if (!isValidHttpsUrl(url)) {
-            Toast.makeText(context, "Invalid update link.", Toast.LENGTH_SHORT).show()
-            return
-        }
+    fun isPlayStoreUpdateUrl(rawUrl: String): Boolean {
+        val trimmed = rawUrl.trim()
+        if (!isValidHttpsUrl(trimmed)) return false
+        val host = Uri.parse(trimmed).host.orEmpty().lowercase()
+        return host == "play.google.com" || host.endsWith(".play.google.com")
+    }
 
-        val uri = Uri.parse(url)
-        val looksLikeDirectApk = url.substringBefore("?").endsWith(".apk", ignoreCase = true)
-
-        if (looksLikeDirectApk) {
-            try {
-                val safeVer = versionName.ifBlank { "latest" }.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                val fileName = "Clutch11-v$safeVer.apk"
-                val request = DownloadManager.Request(uri)
-                    .setTitle("Clutch11 v$safeVer Update")
-                    .setDescription("Downloading latest Clutch11 APK...")
-                    .setMimeType("application/vnd.android.package-archive")
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                    .setAllowedOverMetered(true)
-                    .setAllowedOverRoaming(true)
-
-                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-                if (manager != null) {
-                    manager.enqueue(request)
-                    Toast.makeText(
-                        context,
-                        "Update download shuru! Notification complete hone par tap karke install karo.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return
-                }
-            } catch (_: Exception) {
-                // Fall back to opening the HTTPS URL in the browser.
-            }
+    fun openPlayStoreUpdate(context: Context, rawUrl: String = "") {
+        val packageName = context.packageName
+        val marketUri = Uri.parse("market://details?id=$packageName")
+        val fallbackWebUrl = if (isPlayStoreUpdateUrl(rawUrl)) {
+            rawUrl.trim()
+        } else {
+            "https://play.google.com/store/apps/details?id=$packageName"
         }
 
         try {
-            val viewIntent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(viewIntent)
+            val marketIntent = Intent(Intent.ACTION_VIEW, marketUri)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(marketIntent)
+            return
         } catch (_: Exception) {
-            Toast.makeText(context, "Browser open nahi ho paya.", Toast.LENGTH_SHORT).show()
+            // Fall back to Google Play web listing.
+        }
+
+        try {
+            val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(fallbackWebUrl))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(webIntent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "Unable to open Google Play Store.", Toast.LENGTH_SHORT).show()
         }
     }
 }

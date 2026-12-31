@@ -29,6 +29,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppTab
@@ -74,6 +78,7 @@ import com.example.ui.theme.Surface850
 import com.example.ui.theme.Surface900
 import com.example.ui.theme.Surface950
 import com.example.utils.MatchNotificationHelper
+import com.example.utils.PlayBillingManager
 import com.example.utils.RewardedAdManager
 import com.example.utils.configureAppCheck
 import com.example.viewmodel.ClutchViewModel
@@ -127,15 +132,43 @@ private fun Clutch11App(
     val oauthUri by pendingOAuthUri.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? Activity
+    val lifecycleOwner = LocalLifecycleOwner.current
     val adManager = remember(context) { RewardedAdManager(context.applicationContext) }
+    val billingManager = remember(context) { PlayBillingManager(context.applicationContext) }
+    val billingState by billingManager.state.collectAsStateWithLifecycle()
     var askedNotifPermission by rememberSaveable { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { _ -> }
 
+    DisposableEffect(billingManager, lifecycleOwner) {
+        billingManager.startConnection()
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                billingManager.restorePurchases(userInitiated = false)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            billingManager.release()
+        }
+    }
+
     LaunchedEffect(Unit) {
         adManager.initialize()
+    }
+
+    LaunchedEffect(billingState.hasActivePro) {
+        viewModel.setPlayProActive(billingState.hasActivePro)
+    }
+
+    LaunchedEffect(billingState.statusMessage) {
+        val msg = billingState.statusMessage ?: return@LaunchedEffect
+        val type = if (msg.contains("unlocked", ignoreCase = true)) ToastType.SUCCESS else ToastType.INFO
+        viewModel.showToast(msg, type)
+        billingManager.clearMessage()
     }
 
     LaunchedEffect(state.db.economy.admobRewardedUnitId) {
@@ -184,10 +217,10 @@ private fun Clutch11App(
         }
     }
 
-    fun openSecureCheckout(rawUrl: String) {
+    fun openBrowserUrl(rawUrl: String) {
         val url = rawUrl.trim()
         if (!com.example.utils.AppUpdateHelper.isValidHttpsUrl(url)) {
-            viewModel.showToast("Safe checkout link is not set up yet.", ToastType.INFO)
+            viewModel.showToast("Link is not configured yet.", ToastType.INFO)
             return
         }
         try {
@@ -195,7 +228,7 @@ private fun Clutch11App(
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         } catch (_: Exception) {
-            viewModel.showToast("Could not open browser for checkout.", ToastType.ERROR)
+            viewModel.showToast("Could not open browser.", ToastType.ERROR)
         }
     }
 
@@ -207,10 +240,10 @@ private fun Clutch11App(
             onLogin = viewModel::login,
             onSignUp = viewModel::signUp,
             onGoogleLogin = {
-                viewModel.startOAuth("google") { url -> openSecureCheckout(url) }
+                viewModel.startOAuth("google") { url -> openBrowserUrl(url) }
             },
             onFacebookLogin = {
-                viewModel.startOAuth("facebook") { url -> openSecureCheckout(url) }
+                viewModel.startOAuth("facebook") { url -> openBrowserUrl(url) }
             },
             onOpenPrivacy = viewModel::openPrivacyModal
         )
@@ -362,6 +395,11 @@ private fun Clutch11App(
                                     onOpenReport = { viewModel.openReportModal(ReportPreset()) },
                                     onOpenPrivacy = viewModel::openPrivacyModal,
                                     onLogout = viewModel::logout,
+                                    onDeleteAccount = {
+                                        viewModel.deleteAccount {
+                                            openBrowserUrl("https://ychannel7111-coder.github.io/clutch11/delete-account.html")
+                                        }
+                                    },
                                     contentPadding = listPadding
                                 )
 
@@ -472,10 +510,19 @@ private fun Clutch11App(
                 ProPaymentModal(
                     currentUser = state.currentUser,
                     priceINR = state.db.economy.proPriceINR,
-                    proPaymentUrl = state.db.economy.proPaymentUrl,
+                    billingState = billingState,
                     onClose = viewModel::closeProModal,
-                    onOpenCheckout = ::openSecureCheckout,
-                    onSubmitOrderRef = viewModel::submitProOrderRef
+                    onSubscribeClick = {
+                        billingManager.launchSubscriptionPurchase(activity, state.currentUser.id)
+                    },
+                    onRestorePurchase = {
+                        billingManager.restorePurchases(userInitiated = true)
+                    },
+                    onManageSubscription = {
+                        openBrowserUrl(
+                            "https://play.google.com/store/account/subscriptions?package=${context.packageName}&sku=${PlayBillingManager.PRO_SUBSCRIPTION_ID}"
+                        )
+                    }
                 )
             }
 
@@ -525,19 +572,17 @@ private fun Clutch11App(
     val remoteUrl = state.db.economy.updateUrl
     if (
         remoteCode > installedVersion.versionCode &&
-        dismissedUpdateCode < remoteCode &&
-        AppUpdateHelper.isValidHttpsUrl(remoteUrl)
+        dismissedUpdateCode < remoteCode
     ) {
         UpdateAvailableModal(
             currentVersionName = installedVersion.versionName,
             latestVersionName = state.db.economy.latestVersionName,
             latestVersionCode = remoteCode,
             updateMessage = state.db.economy.updateMessage,
-            onDownload = {
-                AppUpdateHelper.startApkDownloadOrOpen(
+            onUpdateOnPlay = {
+                AppUpdateHelper.openPlayStoreUpdate(
                     context = context,
-                    rawUrl = remoteUrl,
-                    versionName = state.db.economy.latestVersionName.ifBlank { remoteCode.toString() }
+                    rawUrl = remoteUrl
                 )
                 dismissedUpdateCode = remoteCode
             },

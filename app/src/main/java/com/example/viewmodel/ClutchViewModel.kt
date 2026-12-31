@@ -73,13 +73,17 @@ data class ClutchUiState(
     val aiChecking: Boolean = false,
     val aiCheckResult: AiVerificationResult? = null,
     val adminAiCheckingKey: String? = null,
-    val adminAiResults: Map<String, AiVerificationResult> = emptyMap()
+    val adminAiResults: Map<String, AiVerificationResult> = emptyMap(),
+    val playProActive: Boolean = false
 ) {
     val currentUser: UserProfile
-        get() = db.users.find { it.id == db.currentUserId } ?: UserProfile(
-            id = session?.userId ?: "guest",
-            ign = "PLAYER"
-        )
+        get() {
+            val base = db.users.find { it.id == db.currentUserId } ?: UserProfile(
+                id = session?.userId ?: "guest",
+                ign = "PLAYER"
+            )
+            return if (playProActive && !base.isPro) base.copy(isPro = true) else base
+        }
 
     val isSelfBanned: Boolean
         get() = currentUser.isBanned || (currentUser.playerId.isNotBlank() && db.bannedPlayerIds.contains(currentUser.playerId))
@@ -444,6 +448,34 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             .toMap()
     }
 
+    fun setPlayProActive(active: Boolean) {
+        _uiState.update { it.copy(playProActive = active) }
+    }
+
+    fun deleteAccount(onOpenDeletionPortal: () -> Unit) {
+        val state = _uiState.value
+        val s = state.session ?: return
+        viewModelScope.launch {
+            val res = repo.callRpc(s.accessToken, "delete_own_account")
+            if (res.ok) {
+                syncJob?.cancel()
+                sessionStore.clearSession()
+                _uiState.update {
+                    ClutchUiState(isConnecting = false, session = null)
+                }
+                showToast("Your account has been permanently deleted.", ToastType.INFO)
+            } else {
+                onOpenDeletionPortal()
+                syncJob?.cancel()
+                repo.signOut(s.accessToken)
+                sessionStore.clearSession()
+                _uiState.update {
+                    ClutchUiState(isConnecting = false, session = null)
+                }
+            }
+        }
+    }
+
     fun logout() {
         syncJob?.cancel()
         viewModelScope.launch {
@@ -486,7 +518,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 _uiState.update { it.copy(aiChecking = false, aiCheckResult = result) }
             } catch (e: TimeoutCancellationException) {
-                Log.e("ClutchViewModel", "Gemini Vision check timed out", e)
+                Log.e("ClutchViewModel", "Result verification check timed out", e)
                 _uiState.update {
                     it.copy(
                         aiChecking = false,
@@ -497,14 +529,14 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                             matchesClaim = false,
                             verdict = AiVerdict.ERROR,
                             statusLabel = "TIMED OUT",
-                            summary = "AI check timed out. Please try again."
+                            summary = "Verification timed out. Please try again."
                         )
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("ClutchViewModel", "Gemini Vision check failed", e)
+                Log.e("ClutchViewModel", "Result verification check failed", e)
                 _uiState.update {
                     it.copy(
                         aiChecking = false,
@@ -514,8 +546,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                             isAuthentic = false,
                             matchesClaim = false,
                             verdict = AiVerdict.ERROR,
-                            statusLabel = "AI ERROR",
-                            summary = e.localizedMessage ?: "Failed to inspect screenshot with Gemini Vision."
+                            statusLabel = "SCAN FAILED",
+                            summary = e.localizedMessage ?: "Could not verify screenshot clearly. Please retry."
                         )
                     )
                 }
@@ -554,15 +586,15 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
             } catch (e: TimeoutCancellationException) {
-                Log.e("ClutchViewModel", "Admin AI screenshot check timed out", e)
+                Log.e("ClutchViewModel", "Admin screenshot scan timed out", e)
                 _uiState.update { it.copy(adminAiCheckingKey = null) }
-                showToast("AI screenshot check timed out. Please retry.", ToastType.ERROR)
+                showToast("Screenshot check timed out. Please retry.", ToastType.ERROR)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("ClutchViewModel", "Admin AI screenshot check failed", e)
+                Log.e("ClutchViewModel", "Admin screenshot scan failed", e)
                 _uiState.update { it.copy(adminAiCheckingKey = null) }
-                showToast(e.localizedMessage ?: "AI check failed.", ToastType.ERROR)
+                showToast(e.localizedMessage ?: "Could not scan screenshot.", ToastType.ERROR)
             }
         }
     }
@@ -670,24 +702,6 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun submitProOrderRef(orderRef: String) {
-        val clean = orderRef.trim()
-        if (clean.length < 6 || clean.length > 80) {
-            showToast("Enter valid Payment Order ID / Receipt No.", ToastType.ERROR)
-            return
-        }
-        val s = _uiState.value.session ?: return
-        viewModelScope.launch {
-            val res = repo.callRpc(s.accessToken, "submit_pro_utr", JSONObject().put("p_utr", clean))
-            if (!res.ok) {
-                showToast(res.message.ifBlank { "Failed to submit Order ID." }, ToastType.ERROR)
-                return@launch
-            }
-            _uiState.update { it.copy(proModalOpen = false) }
-            refreshCloudData(s)
-            showToast("Order ID submitted! Admin will activate PRO soon.")
-        }
-    }
 
     // Matches
     fun requestJoinMatch(match: MatchItem) {
@@ -1180,11 +1194,6 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun adminUpdateEconomy(updated: EconomyConfig) {
         val s = _uiState.value.session ?: return
         viewModelScope.launch {
-            val cleanPayUrl = updated.proPaymentUrl.trim()
-            if (cleanPayUrl.isNotEmpty() && !com.example.utils.AppUpdateHelper.isValidHttpsUrl(cleanPayUrl)) {
-                showToast("Payment link must start with https://", ToastType.ERROR)
-                return@launch
-            }
             val cleanBannerId = updated.admobBannerUnitId.trim()
             if (cleanBannerId.isNotEmpty() && !com.example.ui.components.isValidAdMobUnitId(cleanBannerId)) {
                 showToast("Invalid Banner Ad Unit ID (use ca-app-pub-.../...)", ToastType.ERROR)

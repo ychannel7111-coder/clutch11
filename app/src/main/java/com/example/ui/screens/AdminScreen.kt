@@ -356,65 +356,6 @@ fun AdminScreen(
                 }
 
                 item {
-                    var proUrlInput by remember(db.economy.proPaymentUrl) {
-                        mutableStateOf(db.economy.proPaymentUrl)
-                    }
-
-                    Surface(
-                        color = Surface850,
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.45f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "SAFE PRO CHECKOUT LINK",
-                                style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
-                            )
-                            Text(
-                                text = "Razorpay Payment Page / Cashfree / Cosmofeed ka https:// link daalo. Personal UPI number show nahi hoga aur browser mein safely pay hoga.",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
-                            )
-                            OutlinedTextField(
-                                value = proUrlInput,
-                                onValueChange = { proUrlInput = it },
-                                label = { Text("Checkout URL (https://rzp.io/...)") },
-                                placeholder = { Text("https://rzp.io/l/clutch11-pro") },
-                                singleLine = true,
-                                colors = clutchTextFieldColors(),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("admin_pro_payment_url_input")
-                            )
-                            Button(
-                                onClick = {
-                                    onUpdateEconomy(
-                                        db.economy.copy(
-                                            proPaymentUrl = proUrlInput.trim()
-                                        )
-                                    )
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Emerald600,
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("admin_save_pro_url_button")
-                            ) {
-                                Text("SAVE SAFE PAYMENT LINK", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
-
-                item {
                     var bannerIdInput by remember(db.economy.admobBannerUnitId) {
                         mutableStateOf(db.economy.admobBannerUnitId)
                     }
@@ -440,7 +381,7 @@ fun AdminScreen(
                                 style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
                             )
                             Text(
-                                text = "Bina naye APK ke Banner & Rewarded Ad Unit ID yahan se live badlo. PRO users aur Admin ko Banner ad nahi dikhega.",
+                                text = "Update Banner & Rewarded Ad Unit IDs live without an app update. PRO users and Admins never see banner ads.",
                                 style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                             )
                             OutlinedTextField(
@@ -533,7 +474,7 @@ fun AdminScreen(
                                 style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
                             )
                             Text(
-                                text = "Naya APK link yahan save karte hi sabhi users ko app ke andar Update popup mil jayega.",
+                                text = "Set a higher Version Code to prompt users to update via Google Play Store.",
                                 style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                             )
                             Row(
@@ -554,7 +495,7 @@ fun AdminScreen(
                                     value = verNameInput,
                                     onValueChange = { verNameInput = it },
                                     label = { Text("Version Name") },
-                                    placeholder = { Text("1.7") },
+                                    placeholder = { Text("3.0") },
                                     singleLine = true,
                                     colors = clutchTextFieldColors(),
                                     shape = RoundedCornerShape(12.dp),
@@ -564,7 +505,8 @@ fun AdminScreen(
                             OutlinedTextField(
                                 value = updateUrlInput,
                                 onValueChange = { updateUrlInput = it },
-                                label = { Text("Direct APK URL (https://...)") },
+                                label = { Text("Play Store URL (optional)") },
+                                placeholder = { Text("https://play.google.com/store/apps/details?id=...") },
                                 singleLine = true,
                                 colors = clutchTextFieldColors(),
                                 shape = RoundedCornerShape(12.dp),
@@ -1387,7 +1329,7 @@ private fun AdminMatchRow(
                                         val aiResult = adminAiResults[aiKey]
                                         val isChecking = adminAiCheckingKey == aiKey
                                         SmallActionButton(
-                                            text = if (isChecking) "AI Checking..." else "AI Check Proof",
+                                            text = if (isChecking) "Scanning..." else "Scan Proof",
                                             bg = Surface800,
                                             fg = BrandOrange
                                         ) {

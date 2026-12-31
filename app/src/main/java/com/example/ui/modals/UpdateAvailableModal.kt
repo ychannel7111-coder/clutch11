@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.ui.components.primaryBrandButtonColors
@@ -45,7 +45,7 @@ fun UpdateAvailableModal(
     latestVersionName: String,
     latestVersionCode: Int,
     updateMessage: String,
-    onDownload: () -> Unit,
+    onUpdateOnPlay: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -80,7 +80,7 @@ fun UpdateAvailableModal(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "NEW UPDATE AVAILABLE",
+                        text = "UPDATE AVAILABLE",
                         style = MaterialTheme.typography.titleLarge.copy(color = Color.White)
                     )
                     Surface(
@@ -98,13 +98,14 @@ fun UpdateAvailableModal(
 
                 Text(
                     text = updateMessage.ifBlank {
-                        "Naya Clutch11 update aa gaya hai! Direct download karke install kar lo — aapka login aur data safe rahega."
+                        "A new version of Clutch11 is available on Google Play with the latest matches and improvements."
                     },
-                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300),
+                    textAlign = TextAlign.Center
                 )
 
                 Button(
-                    onClick = onDownload,
+                    onClick = onUpdateOnPlay,
                     colors = primaryBrandButtonColors(),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -118,7 +119,7 @@ fun UpdateAvailableModal(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("DOWNLOAD UPDATE", style = MaterialTheme.typography.labelLarge)
+                    Text("UPDATE ON GOOGLE PLAY", style = MaterialTheme.typography.labelLarge)
                 }
 
                 TextButton(

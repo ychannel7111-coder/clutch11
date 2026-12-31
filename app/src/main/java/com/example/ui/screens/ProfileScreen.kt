@@ -23,15 +23,19 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,9 +91,11 @@ fun ProfileScreen(
     onOpenReport: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onLogout: () -> Unit,
+    onDeleteAccount: () -> Unit,
     contentPadding: PaddingValues
 ) {
     var editing by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var ign by remember { mutableStateOf(currentUser.ign) }
     var playerId by remember { mutableStateOf(currentUser.playerId) }
 
@@ -387,20 +393,50 @@ fun ProfileScreen(
         }
 
         item {
-            Button(
-                onClick = onLogout,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Surface800,
-                    contentColor = Zinc300
-                ),
-                border = BorderStroke(1.dp, Zinc700),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("profile_logout_button")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("LOGOUT ACCOUNT", style = MaterialTheme.typography.labelLarge)
+                Button(
+                    onClick = onLogout,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Surface800,
+                        contentColor = Zinc300
+                    ),
+                    border = BorderStroke(1.dp, Zinc700),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("profile_logout_button")
+                ) {
+                    Text("LOGOUT", style = MaterialTheme.typography.labelLarge)
+                }
+
+                OutlinedButton(
+                    onClick = { showDeleteConfirm = true },
+                    border = BorderStroke(1.dp, Red500.copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("profile_delete_account_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteForever,
+                        contentDescription = null,
+                        tint = Red400,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        " DELETE ACCOUNT",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            color = Red400,
+                            fontSize = 11.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
             }
         }
 
@@ -478,6 +514,42 @@ fun ProfileScreen(
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            containerColor = Surface850,
+            titleContentColor = Color.White,
+            textContentColor = Zinc300,
+            title = { Text("Delete Account?", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    "This will initiate permanent deletion of your Clutch11 profile, IGN, coin balance, and match history. Active Google Play subscriptions must also be cancelled in Google Play Store.",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDeleteAccount()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_account_button")
+                ) {
+                    Text("DELETE ACCOUNT", style = MaterialTheme.typography.labelLarge)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(color = Zinc400))
+                }
+            }
+        )
     }
 }
 

@@ -106,6 +106,7 @@ import com.example.ui.theme.Zinc700
 import com.example.ui.theme.Zinc800
 import com.example.util.ImageUtils
 import com.example.utils.AppUpdateHelper
+import com.example.utils.PlayBillingState
 
 @Composable
 fun JoinSquadModal(
@@ -351,7 +352,7 @@ fun SubmitProofModal(
                             .testTag("proof_ai_check_button")
                     ) {
                         Text(
-                            text = if (aiChecking) "GEMINI VISION ANALYZING..." else "AI VERIFY SCREENSHOT (GEMINI)",
+                            text = if (aiChecking) "CHECKING SCREENSHOT..." else "SCAN & VERIFY RESULT",
                             style = MaterialTheme.typography.labelLarge.copy(color = BrandOrange)
                         )
                     }
@@ -742,13 +743,13 @@ fun ReferModal(
 fun ProPaymentModal(
     currentUser: UserProfile,
     priceINR: Int,
-    proPaymentUrl: String,
+    billingState: PlayBillingState,
     onClose: () -> Unit,
-    onOpenCheckout: (String) -> Unit,
-    onSubmitOrderRef: (String) -> Unit
+    onSubscribeClick: () -> Unit,
+    onRestorePurchase: () -> Unit,
+    onManageSubscription: () -> Unit
 ) {
-    var orderRef by remember { mutableStateOf("") }
-    val hasSafeCheckout = AppUpdateHelper.isValidHttpsUrl(proPaymentUrl)
+    val displayPrice = billingState.formattedPrice.ifBlank { "₹$priceINR/month" }
 
     Dialog(onDismissRequest = onClose) {
         Surface(
@@ -783,7 +784,7 @@ fun ProPaymentModal(
                         Column {
                             Text("CLUTCH11 PRO", style = MaterialTheme.typography.titleLarge.copy(color = Color.White))
                             Text(
-                                "₹$priceINR/month • Feature Pass",
+                                "$displayPrice • Feature Pass",
                                 style = MaterialTheme.typography.bodySmall.copy(color = Amber300)
                             )
                         }
@@ -805,7 +806,7 @@ fun ProPaymentModal(
                     ) {
                         ProPerk("100% Ad-Free Experience (Zero Banners)")
                         ProPerk("4-Finger & 5-Finger Pro Claw HUD Layouts")
-                        ProPerk("20 BGMI Esports Pro Players Sensi (Jonathan, Goblin, Scout & more)")
+                        ProPerk("20 Esports Pro Sensitivity Setups & Gyro Presets")
                         ProPerk("Golden PRO Badge, VIP Sensi & Royal Clan Names")
                     }
                 }
@@ -818,7 +819,7 @@ fun ProPaymentModal(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         val activeText = currentUser.proDaysLeft?.let { days ->
-                            "CLUTCH11 PRO ACTIVE ✓ ($days din baki)"
+                            "CLUTCH11 PRO ACTIVE ✓ ($days days remaining)"
                         } ?: "CLUTCH11 PRO ACTIVE ✓"
                         Text(
                             activeText,
@@ -827,130 +828,114 @@ fun ProPaymentModal(
                             modifier = Modifier.padding(14.dp)
                         )
                     }
+
+                    if (billingState.hasActivePro) {
+                        OutlinedButton(
+                            onClick = onManageSubscription,
+                            border = BorderStroke(1.dp, Zinc700),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("pro_manage_subscription_button")
+                        ) {
+                            Text(
+                                "MANAGE IN GOOGLE PLAY",
+                                style = MaterialTheme.typography.labelLarge.copy(color = Zinc200)
+                            )
+                        }
+                    }
                 } else {
+                    if (billingState.isPendingPurchase) {
+                        Surface(
+                            color = Amber400.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Amber400.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                "Your Google Play payment is pending confirmation. PRO perks will unlock automatically once Google Play confirms it.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Amber300),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+
                     Surface(
                         color = Surface900,
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.VerifiedUser,
-                                    contentDescription = "Verified safe checkout",
-                                    tint = Emerald400,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    "PRO lene ke 3 aasaan steps",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        color = Emerald400,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                            }
-
-                            ProStepRow("1", "Neeche orange button dabao aur ₹$priceINR pay karo (GPay / PhonePe / Paytm / Card).")
-                            ProStepRow("2", "Pay hone ke baad jo Order ID / Message aaye, use neeche likho.")
-                            ProStepRow("3", "Green 'Bhejo' button dabao — Admin turant PRO ON kar dega!")
-
-                            if (hasSafeCheckout) {
-                                Button(
-                                    onClick = { onOpenCheckout(proPaymentUrl) },
-                                    colors = primaryBrandButtonColors(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .testTag("pro_pay_secure_button")
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Lock,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        "1. ₹$priceINR PAY KARO",
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            } else {
-                                Surface(
-                                    color = Amber400.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.4f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        "Abhi online link chalu nahi hai.\nDirect ₹$priceINR pay karke Admin ko apna BGMI name batao — woh 2 second mein PRO ON kar dega!",
-                                        style = MaterialTheme.typography.bodySmall.copy(color = Amber300),
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(10.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Text(
-                        "2. PAY KE BAAD ORDER ID YAHAN LIKHO",
-                        style = MaterialTheme.typography.labelSmall.copy(color = Zinc300)
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = orderRef,
-                            onValueChange = { orderRef = it },
-                            placeholder = {
-                                Text(
-                                    "Order ID likho",
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            },
-                            singleLine = true,
-                            colors = clutchTextFieldColors(),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("pro_order_ref_input")
-                        )
-                        Button(
-                            onClick = { onSubmitOrderRef(orderRef) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Emerald600,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("pro_submit_order_button")
-                        ) {
+                            Icon(
+                                Icons.Rounded.VerifiedUser,
+                                contentDescription = "Google Play protected billing",
+                                tint = Emerald400,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
-                                "Bhejo",
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                softWrap = false
+                                text = "Instant activation via Google Play (UPI, Cards, NetBanking & Play Balance).",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc200)
                             )
                         }
                     }
+
+                    Button(
+                        onClick = onSubscribeClick,
+                        enabled = !billingState.isLoading,
+                        colors = primaryBrandButtonColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("pro_pay_secure_button")
+                    ) {
+                        Icon(
+                            Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (billingState.isLoading) "CONNECTING TO PLAY..." else "SUBSCRIBE • $displayPrice",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onRestorePurchase,
+                        enabled = !billingState.isLoading,
+                        border = BorderStroke(1.dp, Zinc700),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("pro_restore_purchase_button")
+                    ) {
+                        Text(
+                            text = "RESTORE PURCHASE",
+                            style = MaterialTheme.typography.labelLarge.copy(color = Zinc200)
+                        )
+                    }
+
+                    Text(
+                        text = "Monthly subscription bills via Google Play and auto-renews unless cancelled at least 24 hours before renewal in Google Play Store → Subscriptions.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 11.sp),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -965,36 +950,6 @@ private fun ProPerk(text: String) {
     ) {
         Icon(Icons.Rounded.Check, contentDescription = null, tint = Amber400, modifier = Modifier.size(16.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium.copy(color = Zinc200))
-    }
-}
-
-@Composable
-private fun ProStepRow(stepNumber: String, text: String) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .background(Emerald400.copy(alpha = 0.2f), CircleShape)
-                .border(1.dp, Emerald400.copy(alpha = 0.55f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stepNumber,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = Emerald400,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp
-                )
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall.copy(color = Zinc200),
-            modifier = Modifier.weight(1f)
-        )
     }
 }
 

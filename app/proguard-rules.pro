@@ -13,9 +13,11 @@
 -keep class com.google.ai.** { *; }
 -dontwarn com.google.firebase.**
 
-# Keep Google Mobile Ads SDK callbacks
+# Keep Google Mobile Ads SDK & Google Play Billing callbacks
 -keep class com.google.android.gms.ads.** { *; }
 -keep interface com.google.android.gms.ads.** { *; }
+-keep class com.android.billingclient.** { *; }
+-dontwarn com.android.billingclient.**
 
 # Keep DataStore preferences & Coil
 -keep class androidx.datastore.** { *; }

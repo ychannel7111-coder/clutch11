@@ -200,7 +200,7 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
         }
 
         if (jsonText.isBlank()) {
-            throw IllegalStateException("Gemini Vision returned an empty response.")
+            throw IllegalStateException("Could not read screenshot clearly. Please upload a sharper result image.")
         }
 
         val json = JSONObject(jsonText)
@@ -245,7 +245,7 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
 
         val statusLabel = when {
             expectedIgn.isNotBlank() && !ignMatches -> "IGN MISMATCH ⚠"
-            verdict == AiVerdict.MATCH_VERIFIED -> "AI VERIFIED ✓"
+            verdict == AiVerdict.MATCH_VERIFIED -> "RESULT VERIFIED ✓"
             verdict == AiVerdict.MISMATCH -> "MISMATCH ⚠"
             verdict == AiVerdict.NOT_BGMI_RESULT -> "NOT BGMI RESULT ✕"
             verdict == AiVerdict.SUSPICIOUS -> "NEEDS REVIEW ⚠"
