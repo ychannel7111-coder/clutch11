@@ -84,6 +84,7 @@ import com.example.data.AiVerdict
 import com.example.data.AiVerificationResult
 import com.example.util.ImageUtils
 import com.example.utils.AntiCheatHelper
+import com.example.utils.CollusionPairAlert
 import kotlin.math.roundToInt
 
 @Composable
@@ -100,6 +101,7 @@ fun AdminScreen(
     onDismissReport: (reportId: String) -> Unit,
     onAdjustUser: (userId: String, coinDelta: Int, winDelta: Int, togglePro: Boolean, toggleBan: Boolean) -> Unit,
     onBanTeamUser: (userId: String) -> Unit = {},
+    onBanColludingPair: (userIdA: String, userIdB: String) -> Unit = { _, _ -> },
     onRenewPro: (userId: String) -> Unit = {},
     onUpdateEconomy: (EconomyConfig) -> Unit,
     adminAiCheckingKey: String? = null,
@@ -616,6 +618,47 @@ fun AdminScreen(
                         }
                     }
                 }
+
+                item {
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Red500.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "ANTI-COLLUSION ENTRY LOCK",
+                                    style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                                )
+                                Text(
+                                    text = "Blocks past squadmates and repeat co-Top-3 pairs from joining the same match as separate squads.",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                )
+                            }
+                            Switch(
+                                checked = db.economy.antiCollusionStrict,
+                                onCheckedChange = { enabled ->
+                                    onUpdateEconomy(db.economy.copy(antiCollusionStrict = enabled))
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = BrandOrange
+                                )
+                            )
+                        }
+                    }
+                }
             }
 
             "matches" -> {
@@ -959,6 +1002,7 @@ fun AdminScreen(
                         onDelete = onDeleteMatch,
                         onVerifyWinner = onVerifyWinner,
                         onBanTeamUser = onBanTeamUser,
+                        onBanColludingPair = onBanColludingPair,
                         adminAiCheckingKey = adminAiCheckingKey,
                         adminAiResults = adminAiResults,
                         onAiCheckProof = onAiCheckProof
@@ -1191,6 +1235,7 @@ private fun AdminMatchRow(
     onDelete: (matchId: String) -> Unit,
     onVerifyWinner: (matchId: String, userId: String, bonus: Int) -> Unit,
     onBanTeamUser: (userId: String) -> Unit,
+    onBanColludingPair: (userIdA: String, userIdB: String) -> Unit,
     adminAiCheckingKey: String?,
     adminAiResults: Map<String, AiVerificationResult>,
     onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit
@@ -1200,6 +1245,8 @@ private fun AdminMatchRow(
     var roomPass by remember(match.roomPass) { mutableStateOf(match.roomPass) }
     var showTeams by remember { mutableStateOf(false) }
     var confirmBanTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var confirmPairBanTarget by remember { mutableStateOf<CollusionPairAlert?>(null) }
+    var confirmFlaggedVerify by remember { mutableStateOf<Triple<String, String, List<String>>?>(null) }
 
     confirmBanTarget?.let { (banUid, banName) ->
         AlertDialog(
@@ -1229,6 +1276,74 @@ private fun AdminMatchRow(
             },
             dismissButton = {
                 TextButton(onClick = { confirmBanTarget = null }) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(color = Zinc400))
+                }
+            }
+        )
+    }
+
+    confirmPairBanTarget?.let { pair ->
+        AlertDialog(
+            onDismissRequest = { confirmPairBanTarget = null },
+            containerColor = Surface850,
+            title = {
+                Text(
+                    "Ban Both Colluding Squads?",
+                    style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                )
+            },
+            text = {
+                Text(
+                    "Ban ${pair.labelA} AND ${pair.labelB} for 8-player teaming/collusion (${pair.reason})?",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmPairBanTarget = null
+                        onBanColludingPair(pair.uidA, pair.uidB)
+                    }
+                ) {
+                    Text("BAN BOTH", style = MaterialTheme.typography.labelLarge.copy(color = Red400))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmPairBanTarget = null }) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(color = Zinc400))
+                }
+            }
+        )
+    }
+
+    confirmFlaggedVerify?.let { (verifyUid, teamLabel, alerts) ->
+        AlertDialog(
+            onDismissRequest = { confirmFlaggedVerify = null },
+            containerColor = Surface850,
+            title = {
+                Text(
+                    "Verify Flagged Team ($teamLabel)?",
+                    style = MaterialTheme.typography.titleMedium.copy(color = Amber300)
+                )
+            },
+            text = {
+                Text(
+                    "Anti-Teaming alerts found:\n• ${alerts.joinToString("\n• ")}\n\nConfirm only if you verified no teaming occurred.",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmFlaggedVerify = null
+                        onVerifyWinner(match.id, verifyUid, 50)
+                    }
+                ) {
+                    Text("VERIFY ANYWAY", style = MaterialTheme.typography.labelLarge.copy(color = BrandOrange))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmFlaggedVerify = null }) {
                     Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(color = Zinc400))
                 }
             }
@@ -1309,6 +1424,9 @@ private fun AdminMatchRow(
             }
 
             if (showTeams && match.joinedUserIds.isNotEmpty()) {
+                val colludingPairs = remember(match, db.hackerReports, db.matches) {
+                    AntiCheatHelper.findColludingPairsInMatch(match, db)
+                }
                 Surface(
                     color = Surface950,
                     shape = RoundedCornerShape(12.dp),
@@ -1318,6 +1436,46 @@ private fun AdminMatchRow(
                         modifier = Modifier.padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (colludingPairs.isNotEmpty()) {
+                            Surface(
+                                color = Red950.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, Red500.copy(alpha = 0.6f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "COLLUSION RADAR (${colludingPairs.size} SUSPICIOUS PAIR${if (colludingPairs.size > 1) "S" else ""})",
+                                        style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                    )
+                                    colludingPairs.forEach { pair ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text(
+                                                    text = "${pair.labelA} ↔ ${pair.labelB}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(color = Color.White)
+                                                )
+                                                Text(
+                                                    text = pair.reason,
+                                                    style = MaterialTheme.typography.bodySmall.copy(color = Amber300, fontSize = 11.sp)
+                                                )
+                                            }
+                                            SmallActionButton("Ban Both", Red600, Color.White) {
+                                                confirmPairBanTarget = pair
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         match.joinedUserIds.forEachIndexed { slotIdx, uid ->
                             val u = db.users.find { it.id == uid }
                             val team = match.joinedTeams[uid]
@@ -1374,7 +1532,11 @@ private fun AdminMatchRow(
                                                 )
                                             } else {
                                                 SmallActionButton("Verify", BrandOrange, Color.White) {
-                                                    onVerifyWinner(match.id, uid, 50)
+                                                    if (teamingAlerts.isNotEmpty()) {
+                                                        confirmFlaggedVerify = Triple(uid, teamLabel, teamingAlerts)
+                                                    } else {
+                                                        onVerifyWinner(match.id, uid, 50)
+                                                    }
                                                 }
                                             }
                                             if (u?.isBanned == true) {

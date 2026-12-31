@@ -469,17 +469,18 @@ fun ReportHackerModal(
 ) {
     var ign by remember(preset) { mutableStateOf(preset.ign) }
     var partnerIgn by remember { mutableStateOf("") }
+    var evidenceNote by remember { mutableStateOf("") }
     var playerId by remember(preset) { mutableStateOf(preset.playerId) }
     var matchTitle by remember(preset) { mutableStateOf(preset.matchTitle) }
     val reasons = listOf(
-        "Squad Teaming (2+ Teams)",
+        "Teaming / Location Sharing (8-Man)",
         "Aimbot / Auto-Headshot",
         "ESP / Wallhack",
         "Config / Magic Bullet",
         "Emulator / Other"
     )
     var reason by remember { mutableStateOf(reasons.first()) }
-    val isTeamingSelected = reason.startsWith("Squad Teaming")
+    val isTeamingSelected = reason.startsWith("Teaming")
 
     Dialog(onDismissRequest = onClose) {
         Surface(
@@ -538,6 +539,15 @@ fun ReportHackerModal(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = evidenceNote,
+                        onValueChange = { evidenceNote = it },
+                        label = { Text("What happened? (e.g. didn't shoot each other)") },
+                        singleLine = true,
+                        colors = clutchTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 OutlinedTextField(
                     value = playerId,
@@ -588,12 +598,13 @@ fun ReportHackerModal(
                     onClick = {
                         if (ign.isNotBlank()) {
                             val cleanPartner = partnerIgn.trim().uppercase()
-                            val finalReason = if (isTeamingSelected && cleanPartner.isNotBlank()) {
-                                "$reason • Partner: $cleanPartner"
-                            } else {
-                                reason
+                            val cleanNote = evidenceNote.trim()
+                            val parts = buildList {
+                                add(reason)
+                                if (isTeamingSelected && cleanPartner.isNotBlank()) add("Partner: $cleanPartner")
+                                if (isTeamingSelected && cleanNote.isNotBlank()) add("Note: $cleanNote")
                             }
-                            onSubmit(ign, playerId, matchTitle, finalReason)
+                            onSubmit(ign, playerId, matchTitle, parts.joinToString(" • "))
                         }
                     },
                     enabled = ign.isNotBlank(),

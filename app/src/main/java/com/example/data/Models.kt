@@ -151,7 +151,8 @@ data class EconomyConfig(
     val autoMatchLivik: Boolean = false,
     val autoMatchTdm: Boolean = false,
     val autoMatchPrizeUC: Int = 60,
-    val autoMatchLastDate: String = ""
+    val autoMatchLastDate: String = "",
+    val antiCollusionStrict: Boolean = true
 )
 
 data class ClutchDb(

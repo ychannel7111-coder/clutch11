@@ -789,6 +789,18 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             )
             return
         }
+        if (state.db.economy.antiCollusionStrict) {
+            val collusionError = AntiCheatHelper.findFriendCollusionConflict(
+                match = latestMatch,
+                selfUserId = state.currentUser.id,
+                candidatePlayers = normalizedPlayers,
+                db = state.db
+            )
+            if (collusionError != null) {
+                showToast(collusionError, ToastType.ERROR)
+                return
+            }
+        }
         openJoinModal(null)
         viewModelScope.launch {
             val playersArr = JSONArray().apply { normalizedPlayers.forEach { put(it) } }
@@ -1193,6 +1205,37 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         adminAdjustUser(userId = userId, toggleBan = true)
     }
 
+    fun adminBanColludingPair(userIdA: String, userIdB: String) {
+        val state = _uiState.value
+        val s = state.session ?: return
+        val targets = listOf(userIdA, userIdB).distinct().mapNotNull { id ->
+            state.db.users.find { it.id == id }
+        }.filter { it.id != state.currentUser.id && !it.isBanned }
+
+        if (targets.isEmpty()) {
+            showToast("No eligible accounts to ban.", ToastType.INFO)
+            return
+        }
+        viewModelScope.launch {
+            var bannedCount = 0
+            targets.forEach { target ->
+                val params = JSONObject()
+                    .put("p_user_id", target.id)
+                    .put("p_coin_delta", 0)
+                    .put("p_win_delta", 0)
+                    .put("p_toggle_pro", false)
+                    .put("p_toggle_ban", true)
+                val res = repo.callRpc(s.accessToken, "admin_adjust_user", params)
+                if (res.ok) bannedCount++
+            }
+            refreshCloudData(s)
+            showToast(
+                if (bannedCount > 0) "Banned $bannedCount colluding squad(s)!" else "Ban failed.",
+                if (bannedCount > 0) ToastType.SUCCESS else ToastType.ERROR
+            )
+        }
+    }
+
     fun adminRenewPro30Days(userId: String) {
         val state = _uiState.value
         val s = state.session ?: return
@@ -1317,6 +1360,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             .put("autoMatchTdm", updated.autoMatchTdm)
             .put("autoMatchPrizeUC", updated.autoMatchPrizeUC)
             .put("autoMatchLastDate", updated.autoMatchLastDate)
+            .put("antiCollusionStrict", updated.antiCollusionStrict)
     }
 
     companion object {

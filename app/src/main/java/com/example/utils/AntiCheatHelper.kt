@@ -6,6 +6,14 @@ import com.example.data.MatchItem
 import java.security.MessageDigest
 import java.util.Locale
 
+data class CollusionPairAlert(
+    val uidA: String,
+    val uidB: String,
+    val labelA: String,
+    val labelB: String,
+    val reason: String
+)
+
 object AntiCheatHelper {
 
     fun normalizeIgn(raw: String): String =
@@ -23,6 +31,35 @@ object AntiCheatHelper {
         }
     }
 
+    private fun teamIgnsFor(uid: String, team: JoinedTeam?, usersById: Map<String, String>): Set<String> = buildSet {
+        usersById[uid]?.let { normalizeIgn(it).takeIf(String::isNotBlank)?.let(::add) }
+        team?.players?.forEach { normalizeIgn(it).takeIf(String::isNotBlank)?.let(::add) }
+    }
+
+    /**
+     * Collects all IGNs that [uid] or [candidateIgns] have played alongside on the SAME squad
+     * across previous matches in [db].
+     */
+    private fun historicalSquadCircleFor(
+        uid: String,
+        candidateIgns: Set<String>,
+        excludeMatchId: String,
+        db: ClutchDb
+    ): Set<String> {
+        val usersById = db.users.associate { it.id to it.ign }
+        val circle = mutableSetOf<String>()
+        db.matches.forEach { m ->
+            if (m.id == excludeMatchId) return@forEach
+            m.joinedTeams.forEach { (otherUid, team) ->
+                val squadIgns = teamIgnsFor(otherUid, team, usersById)
+                if (otherUid == uid || squadIgns.any { it in candidateIgns }) {
+                    circle.addAll(squadIgns)
+                }
+            }
+        }
+        return circle
+    }
+
     /**
      * Returns the conflicting IGN if any player in [candidatePlayers] is already registered
      * under another team slot in [match].
@@ -38,18 +75,55 @@ object AntiCheatHelper {
 
         match.joinedTeams.forEach { (otherUid, otherTeam) ->
             if (otherUid == selfUserId) return@forEach
-            val otherIgns = buildSet {
-                otherTeam.players.forEach { p ->
-                    val n = normalizeIgn(p)
-                    if (n.isNotBlank()) add(n)
-                }
-                usersById[otherUid]?.let { leaderIgn ->
-                    val n = normalizeIgn(leaderIgn)
-                    if (n.isNotBlank()) add(n)
-                }
-            }
+            val otherIgns = teamIgnsFor(otherUid, otherTeam, usersById)
             val matchConflict = cleanCandidates.firstOrNull { it in otherIgns }
             if (matchConflict != null) return matchConflict
+        }
+        return null
+    }
+
+    /**
+     * Checks if [selfUserId] / [candidatePlayers] share past-squad teammate history OR
+     * repeat Top-3 co-lobby collusion history with an existing squad in [match].
+     * Returns a user-facing rejection reason if strict collusion lock triggers.
+     */
+    fun findFriendCollusionConflict(
+        match: MatchItem,
+        selfUserId: String,
+        candidatePlayers: List<String>,
+        db: ClutchDb
+    ): String? {
+        val usersById = db.users.associate { it.id to it.ign }
+        val selfIgns = buildSet {
+            usersById[selfUserId]?.let { normalizeIgn(it).takeIf(String::isNotBlank)?.let(::add) }
+            candidatePlayers.forEach { normalizeIgn(it).takeIf(String::isNotBlank)?.let(::add) }
+        }
+        val selfCircle = historicalSquadCircleFor(selfUserId, selfIgns, match.id, db)
+
+        for (otherUid in match.joinedUserIds) {
+            if (otherUid == selfUserId) continue
+            val otherTeam = match.joinedTeams[otherUid]
+            val otherIgns = teamIgnsFor(otherUid, otherTeam, usersById)
+            val otherCircle = historicalSquadCircleFor(otherUid, otherIgns, match.id, db)
+
+            // 1. Past teammates splitting into 2 separate squads in the same lobby
+            val sharedPastFriend = (selfCircle intersect otherIgns).firstOrNull()
+                ?: (otherCircle intersect selfIgns).firstOrNull()
+            if (sharedPastFriend != null) {
+                return "Anti-Collusion Lock: Past teammate '$sharedPastFriend' is linked with another squad already in this lobby."
+            }
+
+            // 2. Two squads that co-played >= 2 earlier matches AND both finished Top 3 together
+            val repeatTopCoFinishCount = db.matches.count { past ->
+                if (past.id == match.id) return@count false
+                if (!past.joinedUserIds.contains(selfUserId) || !past.joinedUserIds.contains(otherUid)) return@count false
+                val r1 = past.joinedTeams[selfUserId]?.rank?.filter(Char::isDigit)?.toIntOrNull()
+                val r2 = past.joinedTeams[otherUid]?.rank?.filter(Char::isDigit)?.toIntOrNull()
+                (r1 != null && r1 in 1..3) && (r2 != null && r2 in 1..3)
+            }
+            if (repeatTopCoFinishCount >= 2) {
+                return "Anti-Collusion Lock: Frequent co-top finisher pair detected in this lobby. Join another match."
+            }
         }
         return null
     }
@@ -70,6 +144,86 @@ object AntiCheatHelper {
     }
 
     /**
+     * Detects pairs of squads inside [match] showing signs of 8-man collusion / location sharing.
+     */
+    fun findColludingPairsInMatch(match: MatchItem, db: ClutchDb): List<CollusionPairAlert> {
+        val usersById = db.users.associate { it.id to it.ign }
+        val uids = match.joinedUserIds
+        if (uids.size < 2) return emptyList()
+
+        val pairs = mutableListOf<CollusionPairAlert>()
+        for (i in 0 until uids.size) {
+            for (j in i + 1 until uids.size) {
+                val uidA = uids[i]
+                val uidB = uids[j]
+                val teamA = match.joinedTeams[uidA]
+                val teamB = match.joinedTeams[uidB]
+                val ignsA = teamIgnsFor(uidA, teamA, usersById)
+                val ignsB = teamIgnsFor(uidB, teamB, usersById)
+                val labelA = "Slot #${i + 1} (${teamA?.teamName?.ifBlank { usersById[uidA] } ?: usersById[uidA] ?: "Team A"})"
+                val labelB = "Slot #${j + 1} (${teamB?.teamName?.ifBlank { usersById[uidB] } ?: usersById[uidB] ?: "Team B"})"
+
+                val reasons = mutableListOf<String>()
+
+                // Duplicate proof screenshot
+                val hashA = screenshotSha256(teamA?.screenshot)
+                val hashB = screenshotSha256(teamB?.screenshot)
+                if (hashA != null && hashA == hashB) {
+                    reasons += "Identical winner screenshot shared"
+                }
+
+                // Overlapping current roster IGN
+                val overlapNow = (ignsA intersect ignsB).firstOrNull()
+                if (overlapNow != null) {
+                    reasons += "Shared IGN '$overlapNow' in both slots"
+                }
+
+                // Shared past-match teammate history (8-player split squads)
+                val circleA = historicalSquadCircleFor(uidA, ignsA, match.id, db)
+                val circleB = historicalSquadCircleFor(uidB, ignsB, match.id, db)
+                val sharedPast = (circleA intersect ignsB).firstOrNull() ?: (circleB intersect ignsA).firstOrNull()
+                if (sharedPast != null) {
+                    reasons += "Past squadmates (linked via $sharedPast)"
+                }
+
+                // Frequent co-lobby + Top-3 finish
+                val sharedMatchCount = db.matches.count { m ->
+                    m.joinedUserIds.contains(uidA) && m.joinedUserIds.contains(uidB)
+                }
+                val rA = teamA?.rank?.filter(Char::isDigit)?.toIntOrNull()
+                val rB = teamB?.rank?.filter(Char::isDigit)?.toIntOrNull()
+                if (sharedMatchCount >= 2 && rA != null && rA in 1..3 && rB != null && rB in 1..3) {
+                    reasons += "Joined $sharedMatchCount matches together & both Top 3"
+                }
+
+                // Open report naming both squads
+                val linkedReport = db.hackerReports.firstOrNull { rep ->
+                    rep.status == "OPEN" && (
+                        (ignsA.any { normalizeIgn(rep.suspectIgn) == it } &&
+                            ignsB.any { rep.reason.uppercase(Locale.US).contains(it) }) ||
+                            (ignsB.any { normalizeIgn(rep.suspectIgn) == it } &&
+                                ignsA.any { rep.reason.uppercase(Locale.US).contains(it) })
+                        )
+                }
+                if (linkedReport != null) {
+                    reasons += "Reported together for teaming/location sharing"
+                }
+
+                if (reasons.isNotEmpty()) {
+                    pairs += CollusionPairAlert(
+                        uidA = uidA,
+                        uidB = uidB,
+                        labelA = labelA,
+                        labelB = labelB,
+                        reason = reasons.joinToString(" • ")
+                    )
+                }
+            }
+        }
+        return pairs
+    }
+
+    /**
      * Computes live anti-teaming & integrity alerts for a single team inside [match].
      */
     fun computeTeamAlerts(
@@ -79,28 +233,24 @@ object AntiCheatHelper {
         db: ClutchDb
     ): List<String> {
         val alerts = mutableListOf<String>()
-        val user = db.users.find { it.id == uid }
-        val userIgns = buildSet {
-            user?.ign?.let { n -> normalizeIgn(n).takeIf { it.isNotBlank() }?.let(::add) }
-            team?.players?.forEach { p -> normalizeIgn(p).takeIf { it.isNotBlank() }?.let(::add) }
-        }
+        val usersById = db.users.associate { it.id to it.ign }
+        val userIgns = teamIgnsFor(uid, team, usersById)
 
         // 1. Duplicate screenshot across two different slots in the same match
         if (!team?.screenshot.isNullOrBlank()) {
             val dupUid = findDuplicateScreenshotUser(match, uid, team?.screenshot)
             if (dupUid != null) {
-                val dupName = db.users.find { it.id == dupUid }?.ign ?: "another team"
+                val dupName = usersById[dupUid] ?: "another team"
                 alerts += "Duplicate screenshot shared with $dupName"
             }
         }
 
         // 2. Overlapping player IGN across two different slots in the same match
-        val usersMap = db.users.associate { it.id to it.ign }
         val dupIgn = findDuplicateIgnInMatch(
             match = match,
             selfUserId = uid,
             candidatePlayers = userIgns.toList(),
-            usersById = usersMap
+            usersById = usersById
         )
         if (dupIgn != null) {
             alerts += "Player '$dupIgn' appears in multiple slots"
@@ -113,37 +263,29 @@ object AntiCheatHelper {
                     userIgns.any { ign -> rep.reason.uppercase(Locale.US).contains(ign) }
                 )
         }
-        if (openReports.isNotEmpty()) {
-            val hasTeaming = openReports.any { it.reason.contains("team", ignoreCase = true) }
+        if (openReports.size >= 2) {
+            alerts += "MULTI-PLAYER ALERT: ${openReports.size} players reported this squad!"
+        } else if (openReports.isNotEmpty()) {
+            val hasTeaming = openReports.any {
+                it.reason.contains("team", ignoreCase = true) ||
+                    it.reason.contains("location", ignoreCase = true)
+            }
             alerts += if (hasTeaming) {
-                "Open TEAMING report against this squad"
+                "Open TEAMING / LOCATION SHARING report"
             } else {
                 "Open Fair Play report (${openReports.first().reason})"
             }
         }
 
-        // 4. Repeat co-lobby low-kill win / collusion check across recent matches
-        val otherUidsInMatch = match.joinedUserIds.filter { it != uid }
-        val suspiciousPartner = otherUidsInMatch.firstOrNull { otherUid ->
-            val sharedMatches = db.matches.filter { m ->
-                m.joinedUserIds.contains(uid) && m.joinedUserIds.contains(otherUid)
+        // 4. Pairwise collusion flags involving this team
+        val pairReasons = findColludingPairsInMatch(match, db)
+            .filter { it.uidA == uid || it.uidB == uid }
+            .map { pair ->
+                val partnerLabel = if (pair.uidA == uid) pair.labelB else pair.labelA
+                "Linked with $partnerLabel: ${pair.reason}"
             }
-            if (sharedMatches.size < 2) return@firstOrNull false
-            val selfRank = team?.rank?.filter(Char::isDigit)?.toIntOrNull()
-            val selfKills = team?.kills?.filter(Char::isDigit)?.toIntOrNull()
-            val otherTeam = match.joinedTeams[otherUid]
-            val otherRank = otherTeam?.rank?.filter(Char::isDigit)?.toIntOrNull()
-            val otherKills = otherTeam?.kills?.filter(Char::isDigit)?.toIntOrNull()
-            val bothTop3 = (selfRank != null && selfRank in 1..3) && (otherRank != null && otherRank in 1..3)
-            val lowKillTop = (selfRank != null && selfRank in 1..2 && (selfKills ?: 99) <= 2) ||
-                (otherRank != null && otherRank in 1..2 && (otherKills ?: 99) <= 2)
-            bothTop3 || lowKillTop
-        }
-        if (suspiciousPartner != null) {
-            val partnerIgn = db.users.find { it.id == suspiciousPartner }?.ign ?: "another squad"
-            alerts += "Frequent co-top finisher with $partnerIgn — verify no teaming"
-        }
+        alerts.addAll(pairReasons)
 
-        return alerts
+        return alerts.distinct()
     }
 }
