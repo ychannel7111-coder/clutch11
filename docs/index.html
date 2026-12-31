@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clutch11 — Download Android App (BGMI Community Scrims)</title>
-  <meta name="description" content="Download Clutch11 APK for Android. Join daily BGMI community scrims using free virtual coins with anti-teaming fair play protection." />
+  <title>Clutch11 — Download Android App (v3.0)</title>
+  <meta name="description" content="Fast direct download for Clutch11 Android APK. Join daily BGMI community scrims using free virtual coins." />
   <meta name="theme-color" content="#0b0e12" />
   <style>
     :root {
@@ -18,6 +18,8 @@
       --orange-dim: rgba(255, 91, 34, 0.14);
       --green: #34d399;
       --green-dim: rgba(52, 211, 153, 0.12);
+      --amber: #fbbf24;
+      --amber-dim: rgba(251, 191, 36, 0.12);
       --text: #f4f4f5;
       --muted: #a1a1aa;
     }
@@ -27,7 +29,7 @@
       margin: 0;
       padding: 0 16px 48px;
       background:
-        radial-gradient(circle at 50% -10%, rgba(255, 91, 34, 0.2), transparent 55%),
+        radial-gradient(circle at 50% -10%, rgba(255, 91, 34, 0.22), transparent 55%),
         var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -41,7 +43,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 18px 0;
+      padding: 16px 0;
       border-bottom: 1px solid var(--border);
       gap: 12px;
       flex-wrap: wrap;
@@ -59,7 +61,7 @@
     .brand span { color: var(--orange); }
     .nav-links {
       display: flex;
-      gap: 16px;
+      gap: 14px;
       flex-wrap: wrap;
     }
     .nav-links a {
@@ -72,17 +74,17 @@
 
     .hero {
       text-align: center;
-      padding: 36px 20px 32px;
-      margin-top: 24px;
+      padding: 32px 18px 28px;
+      margin-top: 20px;
       background: linear-gradient(180deg, var(--card-elevated) 0%, var(--card) 100%);
       border: 1px solid var(--border);
       border-radius: 22px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
     .logo-wrap {
-      width: 82px;
-      height: 82px;
-      margin: 0 auto 16px;
+      width: 78px;
+      height: 78px;
+      margin: 0 auto 14px;
       border-radius: 20px;
       background: linear-gradient(145deg, #211512, #12151c);
       border: 1.5px solid rgba(255, 91, 34, 0.45);
@@ -104,28 +106,33 @@
       font-weight: 700;
       letter-spacing: 0.4px;
       text-transform: uppercase;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+    }
+    .badge.pending {
+      background: var(--amber-dim);
+      border-color: rgba(251, 191, 36, 0.35);
+      color: var(--amber);
     }
     h1 {
-      margin: 0 0 10px;
-      font-size: clamp(28px, 5vw, 38px);
+      margin: 0 0 8px;
+      font-size: clamp(27px, 5vw, 38px);
       line-height: 1.15;
       color: #fff;
       font-weight: 800;
     }
     h1 span { color: var(--orange); }
     .subtitle {
-      max-width: 540px;
-      margin: 0 auto 24px;
+      max-width: 520px;
+      margin: 0 auto 22px;
       color: #d4d4d8;
-      font-size: 15.5px;
+      font-size: 15px;
     }
 
     .download-actions {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .btn-download {
       display: inline-flex;
@@ -133,13 +140,13 @@
       justify-content: center;
       gap: 10px;
       width: 100%;
-      max-width: 340px;
-      min-height: 54px;
-      padding: 14px 24px;
+      max-width: 360px;
+      min-height: 56px;
+      padding: 14px 22px;
       border-radius: 14px;
       background: var(--orange);
       color: #fff;
-      font-size: 16px;
+      font-size: 16.5px;
       font-weight: 800;
       letter-spacing: 0.3px;
       text-decoration: none;
@@ -151,12 +158,32 @@
       transform: translateY(-1px);
     }
     .btn-download:active { transform: translateY(0); }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      max-width: 360px;
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { border-color: var(--orange); color: #fff; }
+
     .meta-pills {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
       gap: 8px;
-      margin-top: 4px;
+      margin-top: 6px;
     }
     .pill {
       padding: 4px 10px;
@@ -167,24 +194,23 @@
       font-size: 12px;
       font-weight: 600;
     }
-    .alt-link {
-      font-size: 13px;
+    .browser-tip {
+      margin-top: 10px;
+      max-width: 460px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed var(--border);
       color: var(--muted);
-      margin-top: 4px;
+      font-size: 12.5px;
     }
-    .alt-link a {
-      color: var(--orange);
-      text-decoration: none;
-      font-weight: 600;
-    }
-    .alt-link a:hover { text-decoration: underline; }
+    .browser-tip strong { color: #fff; }
 
     .section-title {
-      margin: 30px 0 14px;
+      margin: 28px 0 12px;
       font-size: 18px;
       font-weight: 800;
       color: #fff;
-      letter-spacing: 0.2px;
     }
 
     .steps-card {
@@ -286,7 +312,7 @@
         CLUTCH<span>11</span>
       </a>
       <div class="nav-links">
-        <a href="#install">How to Install</a>
+        <a href="#install">Install Guide</a>
         <a href="privacy-policy.html">Privacy Policy</a>
         <a href="delete-account.html">Delete Account</a>
       </div>
@@ -294,20 +320,21 @@
 
     <section class="hero">
       <div class="logo-wrap" aria-hidden="true">
-        <svg width="44" height="44" viewBox="0 0 24 24" fill="none">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none">
           <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.4 12 22.8C16.6 21.4 20 16.8 20 11.5V5.5L12 2Z" fill="#ff5b22" fill-opacity="0.22" stroke="#ff5b22" stroke-width="1.8"/>
           <path d="M9.2 15.5L12 6.8L14.8 15.5M10.1 13H13.9" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
 
-      <div class="badge">Zero Deposit &bull; Fair Play Scrims</div>
-      <h1>Play Free. <span>Clutch11</span></h1>
+      <div id="statusBadge" class="badge">Direct Fast APK &bull; Zero Deposit</div>
+      <h1>Download <span>Clutch11</span></h1>
       <p class="subtitle">
-        Official Android download page for Clutch11 — join daily BGMI community scrims using free virtual coins, earn leaderboard ranks, and compete in protected fair-play lobbies.
+        Play daily BGMI community scrims using free virtual coins, earn leaderboard ranks, and compete in protected fair-play lobbies.
       </p>
 
       <div class="download-actions">
         <a
+          id="downloadBtn"
           class="btn-download"
           href="https://github.com/ychannel7111-coder/clutch11/releases/latest/download/Clutch11.apk"
           download="Clutch11.apk"
@@ -315,43 +342,46 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 3V15M12 15L7 10M12 15L17 10M4 19H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          Download Clutch11 APK (v3.0)
+          <span id="downloadBtnText">Download Clutch11 APK (v3.0)</span>
         </a>
+
+        <button id="copyLinkBtn" class="btn-secondary" type="button">
+          Copy Website Link to Share
+        </button>
 
         <div class="meta-pills">
           <span class="pill">Version 3.0</span>
+          <span id="sizePill" class="pill">Fast Direct APK</span>
           <span class="pill">Android 7.0+</span>
-          <span class="pill">Anti-Teaming Shield</span>
         </div>
 
-        <div class="alt-link">
-          Download not starting?
-          <a href="https://github.com/ychannel7111-coder/clutch11/releases" target="_blank" rel="noopener">Open Release Page</a>
+        <div class="browser-tip">
+          <strong>Tip:</strong> Agar WhatsApp ya Instagram ke andar link khuli ho aur download slow/stuck ho, toh upar <strong>3 dots (&vellip;) &rarr; Open in Chrome</strong> tap karein — 1 second mein download shuru ho jayega.
         </div>
       </div>
     </section>
 
-    <h2 class="section-title" id="install">How to Install on Android</h2>
+    <h2 class="section-title" id="install">Install Kaise Karein (3 Easy Steps)</h2>
     <div class="steps-card">
       <div class="step">
         <div class="step-num">1</div>
         <div class="step-text">
-          <strong>Download Clutch11.apk</strong>
-          <span>Tap the orange Download button above. Wait a few seconds for the APK file to finish downloading in Chrome.</span>
+          <strong>Download Tap Karein</strong>
+          <span>Upar orange button par tap karein. Agar Chrome "Download anyway" pooche, toh Download anyway tap karein.</span>
         </div>
       </div>
       <div class="step">
         <div class="step-num">2</div>
         <div class="step-text">
-          <strong>Allow Install Permission (One-Time)</strong>
-          <span>Tap the downloaded file. If Android asks "Install unknown apps", tap Settings and allow Chrome once.</span>
+          <strong>1-Time Install Permission</strong>
+          <span>File open karne par agar Android "Install unknown apps" maange, toh Settings mein Chrome allow karke Install tap karein.</span>
         </div>
       </div>
       <div class="step">
         <div class="step-num">3</div>
         <div class="step-text">
-          <strong>Open Clutch11 &amp; Save Your BGMI ID</strong>
-          <span>Sign in, add your valid BGMI IGN and Player ID in Profile, and join daily community scrims for free.</span>
+          <strong>Sign In &amp; BGMI ID Save Karein</strong>
+          <span>App khol kar login karein, Profile mein apna BGMI IGN aur Player ID save karein, aur free scrims join karein.</span>
         </div>
       </div>
     </div>
@@ -360,15 +390,15 @@
     <div class="grid">
       <div class="feature-card">
         <h3>100% Free Virtual Coins</h3>
-        <p>Earn coins through daily check-ins, rewarded video ads, and friend referrals. No real-money deposits or wagering.</p>
+        <p>Daily check-ins, rewarded video ads, aur friend referrals se free coins kamaayein. Koi deposit ya real-money entry nahi.</p>
       </div>
       <div class="feature-card">
         <h3>Anti-Teaming &amp; Fair Play</h3>
-        <p>Built-in duplicate screenshot blocking, banned Player ID locks, and multi-squad collusion protection keep lobbies fair.</p>
+        <p>Duplicate screenshot block, banned Player ID lock, aur multi-squad collusion protection se lobby bilkul fair rehti hai.</p>
       </div>
       <div class="feature-card">
-        <h3>Instant Room Alerts &amp; Sensi</h3>
-        <p>Get custom Room ID &amp; Password notifications before match start, plus pro sensitivity codes and 4F/5F claw layouts.</p>
+        <h3>Room Alerts &amp; Pro Sensi</h3>
+        <p>Match start hone se pehle Room ID &amp; Password notification, 1-tap copy, aur pro 4F/5F claw + sensitivity codes.</p>
       </div>
     </div>
 
@@ -387,5 +417,46 @@
       <p style="margin-top: 10px;">&copy; 2026 Clutch11 Community Esports</p>
     </footer>
   </div>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("downloadBtn");
+      const btnText = document.getElementById("downloadBtnText");
+      const sizePill = document.getElementById("sizePill");
+      const badge = document.getElementById("statusBadge");
+      const copyBtn = document.getElementById("copyLinkBtn");
+
+      copyBtn.addEventListener("click", async function () {
+        const url = window.location.href.split("#")[0];
+        try {
+          await navigator.clipboard.writeText(url);
+          copyBtn.textContent = "Website Link Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy Website Link to Share"; }, 2500);
+        } catch (e) {
+          prompt("Copy this website link:", url);
+        }
+      });
+
+      fetch("https://api.github.com/repos/ychannel7111-coder/clutch11/releases/latest")
+        .then((res) => {
+          if (!res.ok) throw new Error("not-ready");
+          return res.json();
+        })
+        .then((release) => {
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          const apk = assets.find((a) => a.name && a.name.toLowerCase().endsWith(".apk"));
+          if (apk && apk.browser_download_url) {
+            btn.href = apk.browser_download_url;
+            const mb = (apk.size / (1024 * 1024)).toFixed(1);
+            sizePill.textContent = mb + " MB APK";
+            btnText.textContent = "Download Clutch11 APK (" + mb + " MB)";
+            badge.textContent = "Ready • Fast Direct Download";
+          }
+        })
+        .catch(() => {
+          // Keep default direct release URL active; show friendly hint only if 404 from API
+        });
+    })();
+  </script>
 </body>
 </html>
