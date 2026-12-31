@@ -424,6 +424,7 @@ private fun Clutch11App(
                                     onBanFromReport = viewModel::adminBanFromReport,
                                     onDismissReport = viewModel::adminDismissReport,
                                     onAdjustUser = viewModel::adminAdjustUser,
+                                    onBanTeamUser = viewModel::adminBanCheaterUser,
                                     onRenewPro = viewModel::adminRenewPro30Days,
                                     onUpdateEconomy = viewModel::adminUpdateEconomy,
                                     adminAiCheckingKey = state.adminAiCheckingKey,

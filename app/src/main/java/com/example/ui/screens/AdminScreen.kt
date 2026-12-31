@@ -78,9 +78,12 @@ import com.example.ui.theme.Zinc300
 import com.example.ui.theme.Zinc400
 import com.example.ui.theme.Zinc700
 import com.example.ui.theme.Zinc800
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import com.example.data.AiVerdict
 import com.example.data.AiVerificationResult
 import com.example.util.ImageUtils
+import com.example.utils.AntiCheatHelper
 import kotlin.math.roundToInt
 
 @Composable
@@ -96,6 +99,7 @@ fun AdminScreen(
     onBanFromReport: (reportId: String, playerId: String) -> Unit,
     onDismissReport: (reportId: String) -> Unit,
     onAdjustUser: (userId: String, coinDelta: Int, winDelta: Int, togglePro: Boolean, toggleBan: Boolean) -> Unit,
+    onBanTeamUser: (userId: String) -> Unit = {},
     onRenewPro: (userId: String) -> Unit = {},
     onUpdateEconomy: (EconomyConfig) -> Unit,
     adminAiCheckingKey: String? = null,
@@ -950,10 +954,11 @@ fun AdminScreen(
                 items(db.matches, key = { it.id }) { match ->
                     AdminMatchRow(
                         match = match,
-                        users = db.users,
+                        db = db,
                         onUpdate = onUpdateMatch,
                         onDelete = onDeleteMatch,
                         onVerifyWinner = onVerifyWinner,
+                        onBanTeamUser = onBanTeamUser,
                         adminAiCheckingKey = adminAiCheckingKey,
                         adminAiResults = adminAiResults,
                         onAiCheckProof = onAiCheckProof
@@ -1181,10 +1186,11 @@ fun AdminScreen(
 @Composable
 private fun AdminMatchRow(
     match: MatchItem,
-    users: List<UserProfile>,
+    db: ClutchDb,
     onUpdate: (matchId: String, status: String, roomId: String, roomPass: String) -> Unit,
     onDelete: (matchId: String) -> Unit,
     onVerifyWinner: (matchId: String, userId: String, bonus: Int) -> Unit,
+    onBanTeamUser: (userId: String) -> Unit,
     adminAiCheckingKey: String?,
     adminAiResults: Map<String, AiVerificationResult>,
     onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit
@@ -1193,6 +1199,41 @@ private fun AdminMatchRow(
     var roomId by remember(match.roomId) { mutableStateOf(match.roomId) }
     var roomPass by remember(match.roomPass) { mutableStateOf(match.roomPass) }
     var showTeams by remember { mutableStateOf(false) }
+    var confirmBanTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    confirmBanTarget?.let { (banUid, banName) ->
+        AlertDialog(
+            onDismissRequest = { confirmBanTarget = null },
+            containerColor = Surface850,
+            title = {
+                Text(
+                    "Ban $banName?",
+                    style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                )
+            },
+            text = {
+                Text(
+                    "This permanently blocks $banName from joining Clutch11 matches or redeeming UC for teaming/cheating.",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmBanTarget = null
+                        onBanTeamUser(banUid)
+                    }
+                ) {
+                    Text("BAN TEAM", style = MaterialTheme.typography.labelLarge.copy(color = Red400))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmBanTarget = null }) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(color = Zinc400))
+                }
+            }
+        )
+    }
 
     Surface(
         color = Surface850,
@@ -1277,12 +1318,21 @@ private fun AdminMatchRow(
                         modifier = Modifier.padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        match.joinedUserIds.forEach { uid ->
-                            val u = users.find { it.id == uid }
+                        match.joinedUserIds.forEachIndexed { slotIdx, uid ->
+                            val u = db.users.find { it.id == uid }
                             val team = match.joinedTeams[uid]
+                            val teamLabel = team?.teamName?.ifBlank { u?.ign } ?: (u?.ign ?: "Player")
+                            val teamingAlerts = remember(match, uid, db.hackerReports, db.matches) {
+                                AntiCheatHelper.computeTeamAlerts(match, uid, team, db)
+                            }
                             Surface(
                                 color = Surface900,
                                 shape = RoundedCornerShape(10.dp),
+                                border = if (teamingAlerts.isNotEmpty()) {
+                                    BorderStroke(1.dp, Red500.copy(alpha = 0.5f))
+                                } else {
+                                    null
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -1294,21 +1344,68 @@ private fun AdminMatchRow(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = team?.teamName?.ifBlank { u?.ign } ?: (u?.ign ?: "Player"),
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        )
-                                        if (team?.verified == true) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                "VERIFIED ✓",
-                                                style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
+                                                text = "Slot #${slotIdx + 1} • $teamLabel",
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold
+                                                )
                                             )
-                                        } else {
-                                            SmallActionButton("Verify Winner", BrandOrange, Color.White) {
-                                                onVerifyWinner(match.id, uid, 50)
+                                            val roster = team?.players?.filter { it.isNotBlank() }?.joinToString(" • ").orEmpty()
+                                            if (roster.isNotBlank()) {
+                                                Text(
+                                                    text = "Squad: $roster",
+                                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 11.sp)
+                                                )
+                                            }
+                                            if (!team?.rank.isNullOrBlank() || !team?.kills.isNullOrBlank()) {
+                                                Text(
+                                                    text = "Claimed: Rank ${team?.rank?.ifBlank { "-" }} • ${team?.kills?.ifBlank { "0" }} Kills",
+                                                    style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange)
+                                                )
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            if (team?.verified == true) {
+                                                Text(
+                                                    "VERIFIED ✓",
+                                                    style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
+                                                )
+                                            } else {
+                                                SmallActionButton("Verify", BrandOrange, Color.White) {
+                                                    onVerifyWinner(match.id, uid, 50)
+                                                }
+                                            }
+                                            if (u?.isBanned == true) {
+                                                Text(
+                                                    "BANNED",
+                                                    style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                                )
+                                            } else if (uid != db.currentUserId) {
+                                                SmallActionButton("Ban", Red600.copy(alpha = 0.25f), Red400) {
+                                                    confirmBanTarget = uid to teamLabel
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (teamingAlerts.isNotEmpty()) {
+                                        Surface(
+                                            color = Red950.copy(alpha = 0.45f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, Red500.copy(alpha = 0.45f)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                teamingAlerts.forEach { alertMsg ->
+                                                    Text(
+                                                        text = "⚠ $alertMsg",
+                                                        style = MaterialTheme.typography.labelSmall.copy(color = Amber300)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1368,9 +1465,21 @@ private fun AdminMatchRow(
                                                         text = "IGN: ${aiResult.detectedIgn} • Type: ${aiResult.detectedMatchType} • Time: ${aiResult.detectedTimestamp}",
                                                         style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                                                     )
+                                                    if (aiResult.detectedTeammates != "UNKNOWN" && aiResult.detectedTeammates.isNotBlank()) {
+                                                        Text(
+                                                            text = "Squad on screen: ${aiResult.detectedTeammates}",
+                                                            style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                                                        )
+                                                    }
                                                     if (!aiResult.ignMatches) {
                                                         Text(
                                                             text = "⚠ IGN mismatch! Check room slot list before approving.",
+                                                            style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                                        )
+                                                    }
+                                                    if (aiResult.teamingRedFlag) {
+                                                        Text(
+                                                            text = "⚠ Possible squad teaming / roster mismatch! Inspect carefully.",
                                                             style = MaterialTheme.typography.labelSmall.copy(color = Red400)
                                                         )
                                                     }

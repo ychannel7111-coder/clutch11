@@ -25,6 +25,7 @@ import com.example.data.UserProfile
 import com.example.data.buildPrizeBreakup
 import com.example.data.getTodayIST
 import com.example.util.ImageUtils
+import com.example.utils.AntiCheatHelper
 import com.example.utils.MatchNotificationHelper
 import android.util.Log
 import kotlinx.coroutines.CancellationException
@@ -514,7 +515,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                     matchMode = matchMode,
                     expectedIgn = snapshot.currentUser.ign,
                     expectedMap = proofMatch?.map.orEmpty(),
-                    expectedDateTime = proofMatch?.dateTime.orEmpty()
+                    expectedDateTime = proofMatch?.dateTime.orEmpty(),
+                    expectedSquadPlayers = proofMatch?.joinedTeams?.get(snapshot.currentUser.id)?.players.orEmpty()
                 )
                 _uiState.update { it.copy(aiChecking = false, aiCheckResult = result) }
             } catch (e: TimeoutCancellationException) {
@@ -577,7 +579,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                     matchMode = matchMode,
                     expectedIgn = targetPlayer?.ign.orEmpty(),
                     expectedMap = targetMatch?.map.orEmpty(),
-                    expectedDateTime = targetMatch?.dateTime.orEmpty()
+                    expectedDateTime = targetMatch?.dateTime.orEmpty(),
+                    expectedSquadPlayers = targetMatch?.joinedTeams?.get(userId)?.players.orEmpty()
                 )
                 _uiState.update { state ->
                     state.copy(
@@ -753,10 +756,42 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun confirmJoinWithTeam(match: MatchItem, teamName: String, players: List<String>) {
-        val s = _uiState.value.session ?: return
+        val state = _uiState.value
+        val s = state.session ?: return
+        val normalizedPlayers = players.map(AntiCheatHelper::normalizeIgn).filter { it.isNotBlank() }
+        if (normalizedPlayers.isEmpty()) {
+            showToast("Enter at least 1 valid IGN.", ToastType.ERROR)
+            return
+        }
+        if (normalizedPlayers.distinct().size != normalizedPlayers.size) {
+            showToast("Duplicate IGNs in the same squad are not allowed.", ToastType.ERROR)
+            return
+        }
+        val bannedIgn = normalizedPlayers.firstOrNull { candidate ->
+            state.db.users.any { it.isBanned && AntiCheatHelper.normalizeIgn(it.ign) == candidate }
+        }
+        if (bannedIgn != null) {
+            showToast("Player '$bannedIgn' is banned for Fair Play violations.", ToastType.ERROR)
+            return
+        }
+        val latestMatch = state.db.matches.find { it.id == match.id } ?: match
+        val usersMap = state.db.users.associate { it.id to it.ign }
+        val conflictIgn = AntiCheatHelper.findDuplicateIgnInMatch(
+            match = latestMatch,
+            selfUserId = state.currentUser.id,
+            candidatePlayers = normalizedPlayers,
+            usersById = usersMap
+        )
+        if (conflictIgn != null) {
+            showToast(
+                "Anti-Teaming: '$conflictIgn' is already registered in another slot of this match.",
+                ToastType.ERROR
+            )
+            return
+        }
         openJoinModal(null)
         viewModelScope.launch {
-            val playersArr = JSONArray().apply { players.forEach { put(it) } }
+            val playersArr = JSONArray().apply { normalizedPlayers.forEach { put(it) } }
             val params = JSONObject()
                 .put("p_match_id", match.id)
                 .put("p_team_name", teamName.trim().uppercase(Locale.US))
@@ -781,7 +816,19 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun submitMatchProof(matchId: String, rank: String, kills: String, screenshot: String?) {
-        val s = _uiState.value.session ?: return
+        val state = _uiState.value
+        val s = state.session ?: return
+        val match = state.db.matches.find { it.id == matchId }
+        if (match != null && !screenshot.isNullOrBlank()) {
+            val dupUid = AntiCheatHelper.findDuplicateScreenshotUser(match, state.currentUser.id, screenshot)
+            if (dupUid != null) {
+                showToast(
+                    "Duplicate screenshot detected! Each squad must submit its own original result.",
+                    ToastType.ERROR
+                )
+                return
+            }
+        }
         viewModelScope.launch {
             val params = JSONObject()
                 .put("p_match_id", matchId)
@@ -1126,6 +1173,24 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             refreshCloudData(s)
             showToast("Report dismissed.", ToastType.INFO)
         }
+    }
+
+    fun adminBanCheaterUser(userId: String) {
+        val state = _uiState.value
+        val target = state.db.users.find { it.id == userId }
+        if (target == null) {
+            showToast("User not found.", ToastType.ERROR)
+            return
+        }
+        if (target.id == state.currentUser.id) {
+            showToast("Cannot ban your own admin account.", ToastType.ERROR)
+            return
+        }
+        if (target.isBanned) {
+            showToast("${target.ign} is already banned.", ToastType.INFO)
+            return
+        }
+        adminAdjustUser(userId = userId, toggleBan = true)
     }
 
     fun adminRenewPro30Days(userId: String) {

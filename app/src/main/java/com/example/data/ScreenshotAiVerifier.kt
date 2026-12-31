@@ -59,7 +59,9 @@ data class AiVerificationResult(
     val detectedTimestamp: String = "UNKNOWN",
     val ignMatches: Boolean = true,
     val campingFlag: Boolean = false,
-    val esportsPoints: Int = 0
+    val esportsPoints: Int = 0,
+    val teamingRedFlag: Boolean = false,
+    val detectedTeammates: String = "UNKNOWN"
 )
 
 interface ScreenshotAiVerifier {
@@ -70,7 +72,8 @@ interface ScreenshotAiVerifier {
         matchMode: String,
         expectedIgn: String = "",
         expectedMap: String = "",
-        expectedDateTime: String = ""
+        expectedDateTime: String = "",
+        expectedSquadPlayers: List<String> = emptyList()
     ): AiVerificationResult
 }
 
@@ -87,6 +90,8 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
             "detectedIgn" to Schema.string(description = "Exact player IGN/username visible on the result screen, or UNKNOWN"),
             "detectedMatchType" to Schema.string(description = "Visible match type such as Custom Room, Classic, Ranked, TDM, Arena, or UNKNOWN"),
             "detectedTimestamp" to Schema.string(description = "Date or time visible on the screenshot or career result, or UNKNOWN"),
+            "detectedTeammates" to Schema.string(description = "Comma-separated visible teammate IGNs on the BGMI squad result screen, or UNKNOWN"),
+            "teamingRedFlag" to Schema.boolean(description = "True if visible squad roster conflicts with expected players, teammate area looks cropped/hidden, or high rank shows suspiciously minimal engagement/damage"),
             "isAuthentic" to Schema.boolean(description = "True if this appears to be a genuine unedited BGMI match result screen"),
             "matchesClaim" to Schema.boolean(description = "True if the visible rank and kills reasonably match the player's claim"),
             "ignMatches" to Schema.boolean(description = "True if detectedIgn reasonably matches expectedIgn, or if expectedIgn is not provided or unreadable"),
@@ -94,16 +99,16 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
                 values = listOf("MATCH_VERIFIED", "MISMATCH", "SUSPICIOUS", "NOT_BGMI_RESULT"),
                 description = "Overall verification verdict"
             ),
-            "summary" to Schema.string(description = "Short 1-2 sentence explanation in simple English for the player/admin covering rank, kills, IGN, and any red flags")
+            "summary" to Schema.string(description = "Short 1-2 sentence explanation in simple English for the player/admin covering rank, kills, IGN, squad roster, and any teaming/cheating red flags")
         )
     )
 
     private val systemPrompt = content {
         text(
-            "You are Clutch11's strict esports referee AI. Inspect BGMI (Battlegrounds Mobile India) match end-screen screenshots carefully. " +
-                "Detect: (1) Rank (or VICTORY/DEFEAT for TDM), (2) Kills/Finishes count, (3) Player IGN/name, (4) Match Type (Custom Room vs Classic/Arena), and (5) Date/Time if visible. " +
-                "Flag screenshots that are not BGMI result screens, are blurry/cropped to hide numbers or IGN, look visibly edited/tampered, or belong to a different player IGN than expected. " +
-                "Compare detected values strictly against the player's claimed Rank, Finishes, and Expected IGN."
+            "You are Clutch11's strict esports referee. Inspect BGMI (Battlegrounds Mobile India) match end-screen screenshots carefully. " +
+                "Detect: (1) Rank (or VICTORY/DEFEAT for TDM), (2) Kills/Finishes count, (3) Player IGN/name, (4) Visible teammate IGNs on the squad scoreboard, (5) Match Type (Custom Room vs Classic/Arena), and (6) Date/Time if visible. " +
+                "Flag screenshots that are not BGMI result screens, are blurry/cropped to hide teammate names/numbers/IGN, look visibly edited/tampered, belong to a different player IGN or unregistered teammates (possible squad teaming/ringers), or show #1-#2 placement with abnormally low kills/damage. " +
+                "Compare detected values strictly against the player's claimed Rank, Finishes, Expected IGN, and Registered Squad Roster."
         )
     }
 
@@ -167,7 +172,8 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
         matchMode: String,
         expectedIgn: String,
         expectedMap: String,
-        expectedDateTime: String
+        expectedDateTime: String,
+        expectedSquadPlayers: List<String>
     ): AiVerificationResult {
         val bitmap = ImageUtils.decodeDataUrlBitmap(screenshotDataUrl)
             ?: throw IllegalArgumentException("Could not decode the uploaded screenshot image.")
@@ -177,14 +183,15 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
         val safeIgn = expectedIgn.ifBlank { "not specified" }
         val safeMap = expectedMap.ifBlank { "not specified" }
         val safeTime = expectedDateTime.ifBlank { "not specified" }
+        val safeSquad = expectedSquadPlayers.filter { it.isNotBlank() }.joinToString(", ").ifBlank { "not specified" }
 
         val prompt = content {
             image(bitmap)
             text(
                 "Match mode: $matchMode | Map: $safeMap | Scheduled: $safeTime. " +
-                    "Expected player IGN: $safeIgn. " +
+                    "Expected player IGN: $safeIgn | Registered squad IGNs: $safeSquad. " +
                     "Player claimed Rank: $safeRank, Finishes/Kills: $safeKills. " +
-                    "Verify authenticity, rank, kills, visible IGN match, match type (Custom Room vs Classic), and visible timestamp."
+                    "Verify authenticity, rank, kills, visible IGN & squad teammates match (anti-teaming), match type (Custom Room vs Classic), and visible timestamp."
             )
         }
 
@@ -209,6 +216,8 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
         val detectedIgn = json.optString("detectedIgn", "UNKNOWN")
         val detectedMatchType = json.optString("detectedMatchType", "UNKNOWN")
         val detectedTimestamp = json.optString("detectedTimestamp", "UNKNOWN")
+        val detectedTeammates = json.optString("detectedTeammates", "UNKNOWN")
+        val rawTeamingFlag = json.optBoolean("teamingRedFlag", false)
         val isAuthentic = json.optBoolean("isAuthentic", false)
         val matchesClaim = json.optBoolean("matchesClaim", false)
         val rawIgnMatches = json.optBoolean("ignMatches", true)
@@ -231,6 +240,7 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
         }
         val esportsPoints = placementPoints + parsedKills
         val campingFlag = !isTdm && parsedRank != null && parsedRank in 1..3 && parsedKills <= 2
+        val teamingRedFlag = rawTeamingFlag || (!isTdm && parsedRank == 1 && parsedKills <= 1)
 
         val verdictStr = json.optString("verdict", "SUSPICIOUS")
         var verdict = when (verdictStr) {
@@ -245,6 +255,7 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
 
         val statusLabel = when {
             expectedIgn.isNotBlank() && !ignMatches -> "IGN MISMATCH ⚠"
+            teamingRedFlag -> "REVIEW TEAMING ⚠"
             verdict == AiVerdict.MATCH_VERIFIED -> "RESULT VERIFIED ✓"
             verdict == AiVerdict.MISMATCH -> "MISMATCH ⚠"
             verdict == AiVerdict.NOT_BGMI_RESULT -> "NOT BGMI RESULT ✕"
@@ -265,7 +276,9 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
             detectedTimestamp = detectedTimestamp,
             ignMatches = ignMatches,
             campingFlag = campingFlag,
-            esportsPoints = esportsPoints
+            esportsPoints = esportsPoints,
+            teamingRedFlag = teamingRedFlag,
+            detectedTeammates = detectedTeammates
         )
     }
 }

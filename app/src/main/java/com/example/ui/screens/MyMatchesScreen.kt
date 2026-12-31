@@ -102,7 +102,7 @@ fun MyMatchesScreen(
                         style = MaterialTheme.typography.headlineLarge.copy(color = Color.White)
                     )
                     Text(
-                        text = "Room ID, Result Proof & Hacker Report.",
+                        text = "Room ID, Slot #, Result Proof & Anti-Teaming Report.",
                         style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400)
                     )
                 }
@@ -163,6 +163,7 @@ fun MyMatchesScreen(
                 val isLive = match.status == "LIVE"
                 val isCompleted = match.status == "COMPLETED"
                 val myTeam = match.joinedTeams[currentUser.id]
+                val slotNumber = match.joinedUserIds.indexOf(currentUser.id).let { if (it >= 0) it + 1 else null }
                 val (sBg, sBorder, sText) = statusColorTriple(match.status)
 
                 Surface(
@@ -260,7 +261,11 @@ fun MyMatchesScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "LIVE ROOM CREDENTIALS",
+                                            text = if (slotNumber != null) {
+                                                "LIVE ROOM • YOUR SLOT #$slotNumber"
+                                            } else {
+                                                "LIVE ROOM CREDENTIALS"
+                                            },
                                             style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange)
                                         )
                                         Text(
@@ -348,6 +353,12 @@ fun MyMatchesScreen(
                                             style = MaterialTheme.typography.labelLarge
                                         )
                                     }
+                                    if (slotNumber != null) {
+                                        Text(
+                                            text = "Anti-Teaming: Sit strictly in Slot #$slotNumber. Sharing Room ID or teaming with other squads = permanent ban.",
+                                            style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 11.sp)
+                                        )
+                                    }
                                 }
                             }
                         } else {
@@ -425,12 +436,12 @@ fun MyMatchesScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Warning,
-                                            contentDescription = "Report Hacker",
+                                            contentDescription = "Report Cheat or Teaming",
                                             tint = Red400,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
-                                            text = "Report Hacker",
+                                            text = "Report Cheat / Team",
                                             style = MaterialTheme.typography.labelSmall.copy(color = Red400)
                                         )
                                     }

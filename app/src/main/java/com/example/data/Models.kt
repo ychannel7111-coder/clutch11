@@ -177,7 +177,7 @@ data class NewMatchDraft(
     val prizePreset: String = "TOP3",
     val maxSlots: Int = 25,
     val entryCost: Int = 10,
-    val rules: String = "Classic TPP • Mobile Only",
+    val rules: String = "Classic TPP • Mobile Only • Strictly No Teaming",
     val status: String = "UPCOMING"
 )
 

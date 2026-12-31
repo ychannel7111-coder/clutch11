@@ -117,6 +117,7 @@ fun JoinSquadModal(
 ) {
     val playerCount = if (match.mode == "DUO") 2 else 4
     var teamName by remember { mutableStateOf("TEAM ${currentUser.ign}") }
+    var formError by remember { mutableStateOf<String?>(null) }
     val players = remember {
         mutableStateListOf<String>().apply {
             repeat(playerCount) { i -> add(if (i == 0) currentUser.ign else "") }
@@ -143,7 +144,7 @@ fun JoinSquadModal(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "${match.mode} REGISTRATION",
+                            "${match.mode} REGISTRATION • SLOT #${match.filledSlots + 1}",
                             style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange)
                         )
                         Text(
@@ -154,6 +155,19 @@ fun JoinSquadModal(
                     IconButton(onClick = onClose) {
                         Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Zinc400)
                     }
+                }
+
+                Surface(
+                    color = Red500.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Red500.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Anti-Teaming Policy: Sit strictly in Slot #${match.filledSlots + 1}. Duplicate IGNs or teaming with other squads = permanent ban.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = Amber300),
+                        modifier = Modifier.padding(10.dp)
+                    )
                 }
 
                 OutlinedTextField(
@@ -181,6 +195,13 @@ fun JoinSquadModal(
                     )
                 }
 
+                if (formError != null) {
+                    Text(
+                        text = formError.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall.copy(color = Red400)
+                    )
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -201,8 +222,13 @@ fun JoinSquadModal(
                     Button(
                         onClick = {
                             val clean = players.map { it.trim().uppercase() }.filter { it.isNotBlank() }
-                            if (clean.isNotEmpty()) {
-                                onConfirm(teamName.trim().ifBlank { currentUser.ign }, clean)
+                            when {
+                                clean.isEmpty() -> formError = "Enter at least 1 player IGN."
+                                clean.distinct().size != clean.size -> formError = "Duplicate player IGNs are not allowed in the same squad."
+                                else -> {
+                                    formError = null
+                                    onConfirm(teamName.trim().ifBlank { currentUser.ign }, clean)
+                                }
                             }
                         },
                         colors = primaryBrandButtonColors(),
@@ -382,10 +408,22 @@ fun SubmitProofModal(
                                 text = "IGN: ${aiCheckResult.detectedIgn} • Type: ${aiCheckResult.detectedMatchType} • Time: ${aiCheckResult.detectedTimestamp}",
                                 style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                             )
+                            if (aiCheckResult.detectedTeammates != "UNKNOWN" && aiCheckResult.detectedTeammates.isNotBlank()) {
+                                Text(
+                                    text = "Squad on screen: ${aiCheckResult.detectedTeammates}",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                                )
+                            }
                             if (!aiCheckResult.ignMatches) {
                                 Text(
                                     text = "⚠ Screenshot IGN does not match your profile IGN.",
                                     style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                )
+                            }
+                            if (aiCheckResult.teamingRedFlag) {
+                                Text(
+                                    text = "⚠ Teaming / roster review flagged — admin will check squad & match logs.",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Amber400)
                                 )
                             }
                             if (aiCheckResult.campingFlag) {
@@ -430,15 +468,18 @@ fun ReportHackerModal(
     onSubmit: (ign: String, playerId: String, matchTitle: String, reason: String) -> Unit
 ) {
     var ign by remember(preset) { mutableStateOf(preset.ign) }
+    var partnerIgn by remember { mutableStateOf("") }
     var playerId by remember(preset) { mutableStateOf(preset.playerId) }
     var matchTitle by remember(preset) { mutableStateOf(preset.matchTitle) }
     val reasons = listOf(
+        "Squad Teaming (2+ Teams)",
         "Aimbot / Auto-Headshot",
         "ESP / Wallhack",
         "Config / Magic Bullet",
-        "Emulator / Teaming"
+        "Emulator / Other"
     )
     var reason by remember { mutableStateOf(reasons.first()) }
+    val isTeamingSelected = reason.startsWith("Squad Teaming")
 
     Dialog(onDismissRequest = onClose) {
         Surface(
@@ -469,7 +510,7 @@ fun ReportHackerModal(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            "Report Hacker",
+                            "Report Cheat / Teaming",
                             style = MaterialTheme.typography.titleLarge.copy(color = Color.White)
                         )
                     }
@@ -481,12 +522,23 @@ fun ReportHackerModal(
                 OutlinedTextField(
                     value = ign,
                     onValueChange = { ign = it.uppercase() },
-                    label = { Text("Suspect BGMI IGN") },
+                    label = { Text(if (isTeamingSelected) "1st Suspect / Squad IGN" else "Suspect BGMI IGN") },
                     singleLine = true,
                     colors = clutchTextFieldColors(),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (isTeamingSelected) {
+                    OutlinedTextField(
+                        value = partnerIgn,
+                        onValueChange = { partnerIgn = it.uppercase() },
+                        label = { Text("2nd Teaming Squad / Partner IGN (Optional)") },
+                        singleLine = true,
+                        colors = clutchTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 OutlinedTextField(
                     value = playerId,
                     onValueChange = { playerId = it },
@@ -506,7 +558,7 @@ fun ReportHackerModal(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("REASON", style = MaterialTheme.typography.labelSmall.copy(color = Zinc400))
+                Text("VIOLATION TYPE", style = MaterialTheme.typography.labelSmall.copy(color = Zinc400))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -534,7 +586,15 @@ fun ReportHackerModal(
 
                 Button(
                     onClick = {
-                        if (ign.isNotBlank()) onSubmit(ign, playerId, matchTitle, reason)
+                        if (ign.isNotBlank()) {
+                            val cleanPartner = partnerIgn.trim().uppercase()
+                            val finalReason = if (isTeamingSelected && cleanPartner.isNotBlank()) {
+                                "$reason • Partner: $cleanPartner"
+                            } else {
+                                reason
+                            }
+                            onSubmit(ign, playerId, matchTitle, finalReason)
+                        }
                     },
                     enabled = ign.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
