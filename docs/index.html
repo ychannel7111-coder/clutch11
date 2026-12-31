@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clutch11 — Download Android App (BGMI Community Scrims)</title>
+  <meta name="description" content="Download Clutch11 APK for Android. Join daily BGMI community scrims using free virtual coins with anti-teaming fair play protection." />
+  <meta name="theme-color" content="#0b0e12" />
+  <style>
+    :root {
+      --bg: #0b0e12;
+      --bg-accent: #131822;
+      --card: #151921;
+      --card-elevated: #1b212c;
+      --border: #272c38;
+      --orange: #ff5b22;
+      --orange-hover: #ff703d;
+      --orange-dim: rgba(255, 91, 34, 0.14);
+      --green: #34d399;
+      --green-dim: rgba(52, 211, 153, 0.12);
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      padding: 0 16px 48px;
+      background:
+        radial-gradient(circle at 50% -10%, rgba(255, 91, 34, 0.2), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 19px;
+      letter-spacing: 0.4px;
+      color: #fff;
+      text-decoration: none;
+    }
+    .brand span { color: var(--orange); }
+    .nav-links {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+    .nav-links a:hover { color: #fff; }
+
+    .hero {
+      text-align: center;
+      padding: 36px 20px 32px;
+      margin-top: 24px;
+      background: linear-gradient(180deg, var(--card-elevated) 0%, var(--card) 100%);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .logo-wrap {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 16px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #211512, #12151c);
+      border: 1.5px solid rgba(255, 91, 34, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 28px rgba(255, 91, 34, 0.22);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--green-dim);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 5vw, 38px);
+      line-height: 1.15;
+      color: #fff;
+      font-weight: 800;
+    }
+    h1 span { color: var(--orange); }
+    .subtitle {
+      max-width: 540px;
+      margin: 0 auto 24px;
+      color: #d4d4d8;
+      font-size: 15.5px;
+    }
+
+    .download-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      max-width: 340px;
+      min-height: 54px;
+      padding: 14px 24px;
+      border-radius: 14px;
+      background: var(--orange);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      text-decoration: none;
+      box-shadow: 0 10px 26px rgba(255, 91, 34, 0.35);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn-download:hover {
+      background: var(--orange-hover);
+      transform: translateY(-1px);
+    }
+    .btn-download:active { transform: translateY(0); }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .alt-link {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .alt-link a {
+      color: var(--orange);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .alt-link a:hover { text-decoration: underline; }
+
+    .section-title {
+      margin: 30px 0 14px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: 0.2px;
+    }
+
+    .steps-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .step {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(39, 44, 56, 0.7);
+    }
+    .step:last-child { border-bottom: none; padding-bottom: 0; }
+    .step:first-child { padding-top: 0; }
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--orange-dim);
+      border: 1px solid rgba(255, 91, 34, 0.4);
+      color: var(--orange);
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-text strong {
+      display: block;
+      font-size: 14.5px;
+      color: #fff;
+      margin-bottom: 2px;
+    }
+    .step-text span {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .feature-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .feature-card h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: var(--orange);
+    }
+    .feature-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: #d4d4d8;
+    }
+
+    .disclaimer {
+      margin-top: 22px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--bg-accent);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    footer a {
+      color: var(--orange);
+      text-decoration: none;
+      margin: 0 8px;
+    }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <a class="brand" href="./">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.4 12 22.8C16.6 21.4 20 16.8 20 11.5V5.5L12 2Z" fill="#ff5b22" fill-opacity="0.2" stroke="#ff5b22" stroke-width="1.8"/>
+          <path d="M9.5 15L12 7L14.5 15M10.3 12.8H13.7" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        CLUTCH<span>11</span>
+      </a>
+      <div class="nav-links">
+        <a href="#install">How to Install</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="delete-account.html">Delete Account</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div class="logo-wrap" aria-hidden="true">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.4 12 22.8C16.6 21.4 20 16.8 20 11.5V5.5L12 2Z" fill="#ff5b22" fill-opacity="0.22" stroke="#ff5b22" stroke-width="1.8"/>
+          <path d="M9.2 15.5L12 6.8L14.8 15.5M10.1 13H13.9" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="badge">Zero Deposit &bull; Fair Play Scrims</div>
+      <h1>Play Free. <span>Clutch11</span></h1>
+      <p class="subtitle">
+        Official Android download page for Clutch11 — join daily BGMI community scrims using free virtual coins, earn leaderboard ranks, and compete in protected fair-play lobbies.
+      </p>
+
+      <div class="download-actions">
+        <a
+          class="btn-download"
+          href="https://github.com/ychannel7111-coder/clutch11/releases/latest/download/Clutch11.apk"
+          download="Clutch11.apk"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3V15M12 15L7 10M12 15L17 10M4 19H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Download Clutch11 APK (v3.0)
+        </a>
+
+        <div class="meta-pills">
+          <span class="pill">Version 3.0</span>
+          <span class="pill">Android 7.0+</span>
+          <span class="pill">Anti-Teaming Shield</span>
+        </div>
+
+        <div class="alt-link">
+          Download not starting?
+          <a href="https://github.com/ychannel7111-coder/clutch11/releases" target="_blank" rel="noopener">Open Release Page</a>
+        </div>
+      </div>
+    </section>
+
+    <h2 class="section-title" id="install">How to Install on Android</h2>
+    <div class="steps-card">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-text">
+          <strong>Download Clutch11.apk</strong>
+          <span>Tap the orange Download button above. Wait a few seconds for the APK file to finish downloading in Chrome.</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-text">
+          <strong>Allow Install Permission (One-Time)</strong>
+          <span>Tap the downloaded file. If Android asks "Install unknown apps", tap Settings and allow Chrome once.</span>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-text">
+          <strong>Open Clutch11 &amp; Save Your BGMI ID</strong>
+          <span>Sign in, add your valid BGMI IGN and Player ID in Profile, and join daily community scrims for free.</span>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="section-title">Why Players Choose Clutch11</h2>
+    <div class="grid">
+      <div class="feature-card">
+        <h3>100% Free Virtual Coins</h3>
+        <p>Earn coins through daily check-ins, rewarded video ads, and friend referrals. No real-money deposits or wagering.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Anti-Teaming &amp; Fair Play</h3>
+        <p>Built-in duplicate screenshot blocking, banned Player ID locks, and multi-squad collusion protection keep lobbies fair.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Instant Room Alerts &amp; Sensi</h3>
+        <p>Get custom Room ID &amp; Password notifications before match start, plus pro sensitivity codes and 4F/5F claw layouts.</p>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      <strong>Disclaimer:</strong> Clutch11 is an independent community esports companion app and is not affiliated with, endorsed by, or sponsored by KRAFTON, Inc. or Battlegrounds Mobile India (BGMI). All matches use free virtual coins only.
+    </div>
+
+    <footer>
+      <div>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        &bull;
+        <a href="delete-account.html">Account Deletion</a>
+        &bull;
+        <a href="mailto:mrbhutekar1@gmail.com">Support</a>
+      </div>
+      <p style="margin-top: 10px;">&copy; 2026 Clutch11 Community Esports</p>
+    </footer>
+  </div>
+</body>
+</html>
