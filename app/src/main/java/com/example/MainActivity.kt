@@ -329,6 +329,8 @@ private fun Clutch11App(
                                     isSelfBanned = state.isSelfBanned,
                                     modeFilter = state.modeFilter,
                                     hasClaimedToday = state.hasClaimedToday,
+                                    checkInStreak = state.checkInStreak,
+                                    proMembersCount = state.db.users.count { it.isPro },
                                     onModeFilterChange = viewModel::setModeFilter,
                                     onDailyCheckIn = viewModel::claimDailyCheckIn,
                                     onWatchAd = ::triggerWatchAd,
@@ -348,6 +350,7 @@ private fun Clutch11App(
                                             "Join *${match.title}* (${match.mode} • ${match.map}) on CLUTCH11! Prize Pool: *${match.prizeUC} UC* — Entry FREE! Code: *${state.currentUser.referralCode}*\n\nDownload CLUTCH11:\n$downloadUrl"
                                         )
                                     },
+                                    onOpenUrl = ::openBrowserUrl,
                                     contentPadding = listPadding
                                 )
 
@@ -359,6 +362,35 @@ private fun Clutch11App(
                                     onToggleJoin = viewModel::requestJoinMatch,
                                     onWatchLive = viewModel::openWatchLive,
                                     onOpenProof = viewModel::openProofModal,
+                                    onSharePoster = { match ->
+                                        val myTeam = match.joinedTeams[state.currentUser.id]
+                                        val cleanTeam = myTeam?.teamName?.replace(Regex("\\s*\\[N:[^\\]]+\\]"), "")?.trim()
+                                            ?.ifBlank { state.currentUser.ign } ?: state.currentUser.ign
+                                        val roster = myTeam?.players?.filter { it.isNotBlank() }?.joinToString(" • ")
+                                            ?.ifBlank { state.currentUser.ign } ?: state.currentUser.ign
+                                        val downloadUrl = state.db.economy.updateUrl.trim()
+                                            .takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
+                                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                                        val ok = com.example.utils.WinnerPosterHelper.shareWinnerPoster(
+                                            context = context,
+                                            data = com.example.utils.WinnerPosterHelper.PosterData(
+                                                matchTitle = match.title,
+                                                modeAndMap = "${match.mode} • ${match.map}",
+                                                dateTime = match.dateTime,
+                                                teamName = cleanTeam,
+                                                squadRoster = roster,
+                                                rank = myTeam?.rank?.ifBlank { "TOP" } ?: "TOP",
+                                                kills = myTeam?.kills?.ifBlank { "0" } ?: "0",
+                                                prizeUC = match.prizeUC,
+                                                referralCode = state.currentUser.referralCode,
+                                                isPro = state.currentUser.isPro,
+                                                isElite = state.currentUser.isElite,
+                                                cityOrClan = state.playerCity,
+                                                downloadUrl = downloadUrl
+                                            )
+                                        )
+                                        if (!ok) viewModel.showToast("Could not generate poster image.", ToastType.ERROR)
+                                    },
                                     onReportHacker = { matchTitle ->
                                         viewModel.openReportModal(ReportPreset(matchTitle = matchTitle))
                                     },
@@ -397,16 +429,43 @@ private fun Clutch11App(
                                             )
                                         )
                                     },
+                                    onShareWinnerPoster = { matchTitle, modeAndMap, dateTime, teamName, squadRoster, rank, kills, prizeUC, isPro, isElite ->
+                                        val downloadUrl = state.db.economy.updateUrl.trim()
+                                            .takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
+                                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                                        val ok = com.example.utils.WinnerPosterHelper.shareWinnerPoster(
+                                            context = context,
+                                            data = com.example.utils.WinnerPosterHelper.PosterData(
+                                                matchTitle = matchTitle,
+                                                modeAndMap = modeAndMap,
+                                                dateTime = dateTime,
+                                                teamName = teamName,
+                                                squadRoster = squadRoster,
+                                                rank = rank,
+                                                kills = kills,
+                                                prizeUC = prizeUC,
+                                                referralCode = state.currentUser.referralCode,
+                                                isPro = isPro,
+                                                isElite = isElite,
+                                                cityOrClan = state.playerCity,
+                                                downloadUrl = downloadUrl
+                                            )
+                                        )
+                                        if (!ok) viewModel.showToast("Could not generate poster image.", ToastType.ERROR)
+                                    },
                                     contentPadding = listPadding
                                 )
 
                                 AppTab.PROFILE -> ProfileScreen(
                                     currentUser = state.currentUser,
                                     proPriceINR = state.db.economy.proPriceINR,
+                                    elitePriceINR = state.db.economy.elitePriceINR,
+                                    playerCity = state.playerCity,
                                     transactions = state.db.transactions.filter {
                                         it.userId == state.currentUser.id
                                     },
                                     onUpdateProfile = viewModel::updateProfile,
+                                    onSaveCity = viewModel::savePlayerCity,
                                     onOpenAdmin = viewModel::openAdminToggle,
                                     onOpenPro = viewModel::openProModal,
                                     onOpenRefer = viewModel::openReferModal,
@@ -555,6 +614,7 @@ private fun Clutch11App(
                 ProPaymentModal(
                     currentUser = state.currentUser,
                     priceINR = state.db.economy.proPriceINR,
+                    elitePriceINR = state.db.economy.elitePriceINR,
                     adminUpiId = state.db.economy.proPaymentUrl,
                     hasPendingRequest = state.db.proRequests.any {
                         it.userId == state.currentUser.id && it.status == "PENDING"
@@ -568,10 +628,12 @@ private fun Clutch11App(
                     onPayViaUpi = ::launchUpiPayment,
                     onCopyUpi = ::copyToClipboard,
                     onPickReceiptUri = viewModel::compressProofUri,
-                    onScanReceipt = viewModel::scanProPaymentReceipt,
+                    onScanReceipt = { dataUrl, expectedAmt, onUtr ->
+                        viewModel.scanProPaymentReceipt(dataUrl, expectedAmt, onUtr)
+                    },
                     onClearReceiptResult = viewModel::clearProReceiptResult,
-                    onSubmitUpiRequest = { utr, shot ->
-                        viewModel.submitProUpiRequest(utr, shot) {}
+                    onSubmitUpiRequest = { utr, shot, tier ->
+                        viewModel.submitProUpiRequest(utr, shot, tier) {}
                     },
                     onSubscribeClick = {
                         billingManager.launchSubscriptionPurchase(activity, state.currentUser.id)

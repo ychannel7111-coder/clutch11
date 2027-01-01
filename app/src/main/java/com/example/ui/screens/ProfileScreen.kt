@@ -84,8 +84,11 @@ import com.example.ui.theme.Zinc800
 fun ProfileScreen(
     currentUser: UserProfile,
     proPriceINR: Int,
+    elitePriceINR: Int = 99,
+    playerCity: String = "",
     transactions: List<CoinTransaction>,
     onUpdateProfile: (ign: String, playerId: String, onDone: () -> Unit) -> Unit,
+    onSaveCity: (String) -> Unit = {},
     onOpenAdmin: () -> Unit,
     onOpenPro: () -> Unit,
     onOpenRefer: () -> Unit,
@@ -100,10 +103,12 @@ fun ProfileScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var ign by remember { mutableStateOf(currentUser.ign) }
     var playerId by remember { mutableStateOf(currentUser.playerId) }
+    var cityInput by remember { mutableStateOf(playerCity) }
 
-    LaunchedEffect(currentUser.ign, currentUser.playerId) {
+    LaunchedEffect(currentUser.ign, currentUser.playerId, playerCity) {
         ign = currentUser.ign
         playerId = currentUser.playerId
+        cityInput = playerCity
     }
 
     val showAdmin = currentUser.role == "admin"
@@ -160,8 +165,13 @@ fun ProfileScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "BGMI ID: ${currentUser.playerId.ifBlank { "Not Set" }}",
-                                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400)
+                                    text = buildString {
+                                        append("BGMI ID: ${currentUser.playerId.ifBlank { "Not Set" }}")
+                                        if (playerCity.isNotBlank()) append(" • $playerCity")
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -221,8 +231,21 @@ fun ProfileScreen(
                                     .fillMaxWidth()
                                     .testTag("profile_player_id_input")
                             )
+                            OutlinedTextField(
+                                value = cityInput,
+                                onValueChange = { cityInput = it.take(24) },
+                                label = { Text("City / Clan Tag (Shown on Poster)") },
+                                placeholder = { Text("e.g. Nashik • Team Alpha") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("profile_city_input")
+                            )
                             Button(
                                 onClick = {
+                                    onSaveCity(cityInput)
                                     onUpdateProfile(ign, playerId) { editing = false }
                                 },
                                 colors = primaryBrandButtonColors(),
@@ -297,7 +320,11 @@ fun ProfileScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
-                                text = "CLUTCH11 PRO",
+                                text = when {
+                                    currentUser.isElite -> "ELITE PASS"
+                                    currentUser.isPro -> "CLUTCH11 PRO"
+                                    else -> "PRO / ELITE"
+                                },
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     color = Amber300,
                                     fontSize = 11.sp
@@ -305,8 +332,14 @@ fun ProfileScreen(
                             )
                         }
                         Text(
-                            text = if (currentUser.isPro) "PRO Active" else "₹$proPriceINR/mo Ad-Free",
-                            style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            text = when {
+                                currentUser.isElite -> "ELITE Active ✓"
+                                currentUser.isPro -> "PRO Active • Upgrade ₹$elitePriceINR"
+                                else -> "₹$proPriceINR PRO • ₹$elitePriceINR ELITE"
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(color = Zinc400),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

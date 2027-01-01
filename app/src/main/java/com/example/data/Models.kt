@@ -68,7 +68,8 @@ data class UserProfile(
     val adsWatchedToday: Int = 0,
     val lastAdDate: String? = null,
     val proDaysLeft: Int? = null,
-    val proExpired: Boolean = false
+    val proExpired: Boolean = false,
+    val isElite: Boolean = false
 )
 
 data class UcPack(
@@ -99,7 +100,8 @@ data class ProRequest(
     val status: String,
     val createdAt: String,
     val proofHash: String = "",
-    val receiptVerified: Boolean = false
+    val receiptVerified: Boolean = false,
+    val tier: String = "PRO"
 )
 
 data class HackerReport(
@@ -156,7 +158,13 @@ data class EconomyConfig(
     val autoMatchPrizeUC: Int = 60,
     val autoMatchLastDate: String = "",
     val antiCollusionStrict: Boolean = true,
-    val requireRegisteredSquadmates: Boolean = true
+    val requireRegisteredSquadmates: Boolean = true,
+    val elitePriceINR: Int = 99,
+    val userTierMap: Map<String, String> = emptyMap(),
+    val homeSponsorTitle: String = "",
+    val homeSponsorSubtitle: String = "",
+    val homeSponsorUrl: String = "",
+    val dailyScrimSchedule: String = "Daily 9:00 PM Scrim • Sunday Mega Lobby"
 )
 
 data class ClutchDb(

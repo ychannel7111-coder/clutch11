@@ -16,6 +16,8 @@ class SessionStore(private val context: Context) {
     private val keyEmail = stringPreferencesKey("email")
     private val keySeenAlertIds = stringSetPreferencesKey("seen_alert_ids")
     private val keyPkceVerifier = stringPreferencesKey("pkce_code_verifier")
+    private val keyPlayerCity = stringPreferencesKey("player_city")
+    private val keyCheckInStreak = stringPreferencesKey("checkin_streak_meta")
 
     suspend fun saveSession(session: AuthSession) {
         context.clutchDataStore.edit { prefs ->
@@ -49,6 +51,30 @@ class SessionStore(private val context: Context) {
         }
     }
 
+    suspend fun loadPlayerCity(): String {
+        val prefs = context.clutchDataStore.data.firstOrNull() ?: return ""
+        return prefs[keyPlayerCity].orEmpty()
+    }
+
+    suspend fun savePlayerCity(city: String) {
+        context.clutchDataStore.edit { prefs ->
+            prefs[keyPlayerCity] = city.trim().take(24)
+        }
+    }
+
+    suspend fun loadCheckInStreak(): Pair<String, Int> {
+        val prefs = context.clutchDataStore.data.firstOrNull() ?: return "" to 0
+        val raw = prefs[keyCheckInStreak].orEmpty()
+        val parts = raw.split("|")
+        return if (parts.size == 2) parts[0] to (parts[1].toIntOrNull() ?: 0) else "" to 0
+    }
+
+    suspend fun saveCheckInStreak(dateIst: String, count: Int) {
+        context.clutchDataStore.edit { prefs ->
+            prefs[keyCheckInStreak] = "$dateIst|$count"
+        }
+    }
+
     suspend fun savePkceVerifier(verifier: String) {
         context.clutchDataStore.edit { prefs ->
             prefs[keyPkceVerifier] = verifier
@@ -67,8 +93,10 @@ class SessionStore(private val context: Context) {
     suspend fun clearSession() {
         context.clutchDataStore.edit { prefs ->
             val seen = prefs[keySeenAlertIds]
+            val city = prefs[keyPlayerCity]
             prefs.clear()
             if (!seen.isNullOrEmpty()) prefs[keySeenAlertIds] = seen
+            if (!city.isNullOrBlank()) prefs[keyPlayerCity] = city
         }
     }
 }

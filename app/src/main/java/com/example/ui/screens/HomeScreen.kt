@@ -108,6 +108,8 @@ fun HomeScreen(
     isSelfBanned: Boolean,
     modeFilter: String,
     hasClaimedToday: Boolean,
+    checkInStreak: Int = 0,
+    proMembersCount: Int = 0,
     onModeFilterChange: (String) -> Unit,
     onDailyCheckIn: () -> Unit,
     onWatchAd: () -> Unit,
@@ -120,6 +122,7 @@ fun HomeScreen(
     onWatchLive: (MatchItem) -> Unit,
     onOpenPrizeBreakup: (MatchItem) -> Unit,
     onShareMatch: (MatchItem) -> Unit,
+    onOpenUrl: (String) -> Unit = {},
     contentPadding: PaddingValues
 ) {
     val filters = listOf("All", "Solo", "Duo", "Squad", "TDM")
@@ -345,10 +348,11 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Daily Check-in",
+                                    text = if (checkInStreak > 0) "Daily Check-in • 🔥${checkInStreak}d" else "Daily Check-in",
                                     style = MaterialTheme.typography.titleMedium.copy(color = Color.White),
                                     maxLines = 1,
-                                    softWrap = false
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 6.dp)
                                 )
                                 Box(
                                     modifier = Modifier
@@ -370,7 +374,7 @@ fun HomeScreen(
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = if (hasClaimedToday) {
-                                    "Claimed for today. Come back tomorrow!"
+                                    "Watch 1 quick video ad for +25 bonus coins ($adsToday/${economy.maxAdsPerDay})"
                                 } else {
                                     "Claim +50 free virtual coins once per day"
                                 },
@@ -381,26 +385,46 @@ fun HomeScreen(
                         }
                     }
 
+                    val canWatchBonusAd = adsToday < economy.maxAdsPerDay
                     Button(
-                        onClick = onDailyCheckIn,
-                        enabled = !hasClaimedToday,
-                        colors = primaryBrandButtonColors(),
+                        onClick = if (hasClaimedToday) onWatchAd else onDailyCheckIn,
+                        enabled = if (hasClaimedToday) canWatchBonusAd else true,
+                        colors = if (hasClaimedToday && canWatchBonusAd) {
+                            ButtonDefaults.buttonColors(
+                                containerColor = Amber400,
+                                contentColor = Surface950
+                            )
+                        } else {
+                            primaryBrandButtonColors()
+                        },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
                             .testTag("daily_checkin_button")
                     ) {
-                        if (hasClaimedToday) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("CLAIMED TODAY", style = MaterialTheme.typography.labelLarge)
-                        } else {
-                            Text("CLAIM +50 COINS", style = MaterialTheme.typography.labelLarge)
+                        when {
+                            hasClaimedToday && canWatchBonusAd -> {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tv,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("WATCH AD → +25 BONUS COINS", style = MaterialTheme.typography.labelLarge)
+                            }
+                            hasClaimedToday -> {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("ALL DAILY BONUSES CLAIMED", style = MaterialTheme.typography.labelLarge)
+                            }
+                            else -> {
+                                Text("CLAIM +50 COINS", style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
                 }
@@ -434,63 +458,199 @@ fun HomeScreen(
             }
         }
 
-        if (!currentUser.isPro) {
+        if (!currentUser.isElite) {
             item {
+                val isUpsellElite = currentUser.isPro && !currentUser.isElite
+                val cardBorder = if (isUpsellElite) Amber400.copy(alpha = 0.65f) else Purple500.copy(alpha = 0.55f)
+                val cardTint = if (isUpsellElite) Amber400.copy(alpha = 0.14f) else Purple500.copy(alpha = 0.16f)
+                val badgeBg = if (isUpsellElite) Amber400 else Purple500
+                val badgeFg = if (isUpsellElite) Color.Black else Color.White
+                val safeElite = economy.elitePriceINR.coerceAtLeast(economy.proPriceINR)
                 Surface(
                     color = Surface850,
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Purple500.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.2.dp, cardBorder),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .clickable(onClick = onOpenPro)
                         .testTag("home_pro_banner_card")
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
-                            .background(Brush.horizontalGradient(listOf(Purple500.copy(alpha = 0.16f), Surface850)))
+                            .background(Brush.horizontalGradient(listOf(cardTint, Surface850, Surface900)))
                             .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(Purple500.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.WorkspacePremium,
-                                contentDescription = "Upgrade to PRO",
-                                tint = Purple300,
-                                modifier = Modifier.size(22.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .background(cardTint, RoundedCornerShape(12.dp))
+                                    .border(1.dp, cardBorder, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.WorkspacePremium,
+                                    contentDescription = "Upgrade Membership",
+                                    tint = if (isUpsellElite) Amber300 else Purple300,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isUpsellElite) "UPGRADE TO ELITE PASS" else "PRO & ELITE CLAN PASS",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                )
+                                Text(
+                                    text = if (proMembersCount > 0) {
+                                        "$proMembersCount VIP players active • Unlock now"
+                                    } else {
+                                        "Zero Ads • Priority Slots • Gold Champion Seal"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc300),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Surface(
+                                color = badgeBg,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = if (isUpsellElite) "₹$safeElite" else "₹${economy.proPriceINR}+",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = badgeFg,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("No Ads", "Pro Sensi", "Gold Poster", "VIP Lobbies").forEach { perk ->
+                                Box(
+                                    modifier = Modifier
+                                        .background(Surface950.copy(alpha = 0.78f), RoundedCornerShape(6.dp))
+                                        .border(1.dp, Zinc800, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = perk,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = if (isUpsellElite) Amber300 else Purple300,
+                                            fontSize = 9.sp
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Admin-controlled Home Sponsor / Partner Banner
+        val activeSponsorUrl = economy.homeSponsorUrl.trim()
+            .takeIf { com.example.utils.AppUpdateHelper.isValidHttpsUrl(it) }
+            ?: economy.partnerOfferUrl.trim().takeIf { com.example.utils.AppUpdateHelper.isValidHttpsUrl(it) }
+        if (activeSponsorUrl != null) {
+            val activeSponsorTitle = economy.homeSponsorTitle.ifBlank {
+                economy.partnerOfferTitle.ifBlank { "Featured Arena Sponsor" }
+            }
+            val activeSponsorSub = economy.homeSponsorSubtitle.ifBlank {
+                "Sponsored partner • Tap to explore offer"
+            }
+            item {
+                Surface(
+                    color = Surface850,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.38f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onOpenUrl(activeSponsorUrl) }
+                        .testTag("home_sponsor_card")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            color = Emerald500.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = "SPONSOR",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = Emerald400,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "UPGRADE TO CLUTCH11 PRO",
-                                style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                                text = activeSponsorTitle,
+                                style = MaterialTheme.typography.titleSmall.copy(color = Color.White),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "No Ads • 20 Pro Sensi + 4F/5F Claw • VIP Crown",
-                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300),
+                                text = activeSponsorSub,
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 10.5.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Surface(
-                            color = Purple500,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "₹${economy.proPriceINR}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open sponsor",
+                            tint = Emerald400
+                        )
+                    }
+                }
+            }
+        }
+
+        // Fixed Daily Scrim Schedule Strip (Habit Builder)
+        if (economy.dailyScrimSchedule.isNotBlank()) {
+            item {
+                Surface(
+                    color = Surface900,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.32f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccessTime,
+                            contentDescription = null,
+                            tint = BrandOrange,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = economy.dailyScrimSchedule,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = Zinc200,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

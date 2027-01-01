@@ -771,6 +771,105 @@ fun ReferModal(
                     style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
                 )
 
+                // Squad Referral Milestone Ladder (real referralsCount)
+                val refs = currentUser.referralsCount.coerceAtLeast(0)
+                Surface(
+                    color = Surface900,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "SQUAD MILESTONE LADDER",
+                                style = MaterialTheme.typography.labelSmall.copy(color = Amber300)
+                            )
+                            Text(
+                                text = "$refs Invited",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = Emerald400,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                        val steps = listOf(
+                            1 to "+100 Coins",
+                            3 to "Squad Free Entry",
+                            5 to "Captain Bonus",
+                            10 to "30d PRO Trial"
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            steps.forEach { (goal, reward) ->
+                                val unlocked = refs >= goal
+                                Surface(
+                                    color = if (unlocked) Emerald600.copy(alpha = 0.22f) else Surface950,
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (unlocked) Emerald400.copy(alpha = 0.6f) else Zinc800
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = if (unlocked) "✓ $goal" else "$goal Friends",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = if (unlocked) Emerald400 else Zinc400,
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = reward,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = if (unlocked) Color.White else Zinc500,
+                                                fontSize = 7.5.sp
+                                            ),
+                                            maxLines = 1,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        val progress = (refs.toFloat() / 10f).coerceIn(0.05f, 1f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .background(Surface950, RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(50))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progress)
+                                    .height(6.dp)
+                                    .background(
+                                        androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                            listOf(BrandOrange, Amber400)
+                                        ),
+                                        RoundedCornerShape(50)
+                                    )
+                            )
+                        }
+                    }
+                }
+
                 Surface(
                     color = Surface950,
                     shape = RoundedCornerShape(14.dp),
@@ -907,6 +1006,7 @@ fun ReferModal(
 fun ProPaymentModal(
     currentUser: UserProfile,
     priceINR: Int,
+    elitePriceINR: Int = 99,
     adminUpiId: String = "",
     hasPendingRequest: Boolean = false,
     uploadingReceipt: Boolean = false,
@@ -918,14 +1018,17 @@ fun ProPaymentModal(
     onPayViaUpi: (upiId: String, amountINR: Int) -> Unit = { _, _ -> },
     onCopyUpi: (text: String, label: String) -> Unit = { _, _ -> },
     onPickReceiptUri: (Uri, (String?) -> Unit) -> Unit = { _, _ -> },
-    onScanReceipt: (String, (String) -> Unit) -> Unit = { _, _ -> },
+    onScanReceipt: (String, Int, (String) -> Unit) -> Unit = { _, _, _ -> },
     onClearReceiptResult: () -> Unit = {},
-    onSubmitUpiRequest: (utr: String, screenshot: String?) -> Unit = { _, _ -> },
+    onSubmitUpiRequest: (utr: String, screenshot: String?, tier: String) -> Unit = { _, _, _ -> },
     onSubscribeClick: () -> Unit,
     onRestorePurchase: () -> Unit,
     onManageSubscription: () -> Unit
 ) {
-    val displayPrice = billingState.formattedPrice.ifBlank { "₹$priceINR/month" }
+    val safeElitePrice = elitePriceINR.coerceAtLeast(priceINR)
+    var selectedTier by remember { mutableStateOf("ELITE") }
+    val activePriceINR = if (selectedTier == "ELITE") safeElitePrice else priceINR
+    val displayPrice = billingState.formattedPrice.ifBlank { "₹$activePriceINR/month" }
     val cleanUpiId = adminUpiId.trim()
     val useDirectUpi = cleanUpiId.contains("@") && cleanUpiId.length >= 5
 
@@ -939,7 +1042,7 @@ fun ProPaymentModal(
                 if (!dataUrl.isNullOrBlank()) {
                     receiptShot = dataUrl
                     onClearReceiptResult()
-                    onScanReceipt(dataUrl) { detectedUtr ->
+                    onScanReceipt(dataUrl, activePriceINR) { detectedUtr ->
                         if (detectedUtr.isNotBlank()) {
                             utrInput = detectedUtr
                         }
@@ -980,9 +1083,12 @@ fun ProPaymentModal(
                             Icon(Icons.Outlined.WorkspacePremium, contentDescription = null, tint = Amber400)
                         }
                         Column {
-                            Text("CLUTCH11 PRO", style = MaterialTheme.typography.titleLarge.copy(color = Color.White))
                             Text(
-                                "₹$priceINR / 30 Days • Feature Pass",
+                                text = if (selectedTier == "ELITE") "ELITE CLAN PASS" else "CLUTCH11 PRO",
+                                style = MaterialTheme.typography.titleLarge.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "₹$activePriceINR / 30 Days • Instant VIP Unlock",
                                 style = MaterialTheme.typography.bodySmall.copy(color = Amber300)
                             )
                         }
@@ -992,10 +1098,120 @@ fun ProPaymentModal(
                     }
                 }
 
+                // 2-Tier Plan Selector (₹49 PRO vs ₹99 ELITE)
+                if (!currentUser.isElite) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val isProSel = selectedTier == "PRO"
+                        Surface(
+                            color = if (isProSel) BrandOrangeDim else Surface900,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                if (isProSel) 1.6.dp else 1.dp,
+                                if (isProSel) BrandOrange else Zinc800
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    selectedTier = "PRO"
+                                    onClearReceiptResult()
+                                }
+                                .testTag("plan_select_pro")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "PRO PASS",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = if (isProSel) BrandOrange else Zinc400,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                                Text(
+                                    text = "₹$priceINR/mo",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                )
+                                Text(
+                                    text = "Ad-Free + Sensi",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 10.sp)
+                                )
+                            }
+                        }
+
+                        val isEliteSel = selectedTier == "ELITE"
+                        Surface(
+                            color = if (isEliteSel) Amber400.copy(alpha = 0.16f) else Surface900,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                if (isEliteSel) 1.8.dp else 1.dp,
+                                if (isEliteSel) Amber400 else Zinc800
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    selectedTier = "ELITE"
+                                    onClearReceiptResult()
+                                }
+                                .testTag("plan_select_elite")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "ELITE PASS",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = Amber300,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .background(Amber400, RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                    ) {
+                                        Text(
+                                            text = "BEST",
+                                            color = Color.Black,
+                                            fontSize = 7.5.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "₹$safeElitePrice/mo",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                )
+                                Text(
+                                    text = "All PRO + VIP Perks",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Amber300, fontSize = 10.sp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Surface(
                     color = Surface900,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, Zinc800),
+                    border = BorderStroke(1.dp, if (selectedTier == "ELITE") Amber400.copy(alpha = 0.45f) else Zinc800),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1005,20 +1221,27 @@ fun ProPaymentModal(
                         ProPerk("100% Ad-Free Experience (Zero Banners)")
                         ProPerk("4-Finger & 5-Finger Pro Claw HUD Layouts")
                         ProPerk("20 Esports Pro Sensitivity Setups & Gyro Presets")
-                        ProPerk("Golden PRO Badge, VIP Sensi & Royal Clan Names")
+                        ProPerk("Golden PRO Badge & Royal Clan Names")
+                        if (selectedTier == "ELITE") {
+                            ProPerk("★ ELITE Gold Avatar Crown & Leaderboard Flex")
+                            ProPerk("★ Gold-Seal Champion Story Poster (1-Tap Share)")
+                            ProPerk("★ Priority Slot Alerts & Exclusive Sunday Lobbies")
+                            ProPerk("★ Direct Admin Fast-Track Proof Verification")
+                        }
                     }
                 }
 
-                if (currentUser.isPro) {
+                if (currentUser.isElite || (currentUser.isPro && selectedTier == "PRO")) {
                     Surface(
                         color = Emerald400.copy(alpha = 0.16f),
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        val tierName = if (currentUser.isElite) "ELITE CLAN PASS" else "CLUTCH11 PRO"
                         val activeText = currentUser.proDaysLeft?.let { days ->
-                            "CLUTCH11 PRO ACTIVE ✓ ($days days remaining)"
-                        } ?: "CLUTCH11 PRO ACTIVE ✓"
+                            "$tierName ACTIVE ✓ ($days days remaining)"
+                        } ?: "$tierName ACTIVE ✓"
                         Text(
                             activeText,
                             style = MaterialTheme.typography.labelLarge.copy(color = Emerald400),
@@ -1071,7 +1294,7 @@ fun ProPaymentModal(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    "STEP 1 • PAY ₹$priceINR VIA PHONEPE / GPAY",
+                                    "STEP 1 • PAY ₹$activePriceINR VIA PHONEPE / GPAY",
                                     style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange)
                                 )
                                 Row(
@@ -1105,7 +1328,7 @@ fun ProPaymentModal(
                                     }
                                 }
                                 Button(
-                                    onClick = { onPayViaUpi(cleanUpiId, priceINR) },
+                                    onClick = { onPayViaUpi(cleanUpiId, activePriceINR) },
                                     colors = primaryBrandButtonColors(),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier
@@ -1114,7 +1337,7 @@ fun ProPaymentModal(
                                         .testTag("pro_pay_upi_intent_button")
                                 ) {
                                     Text(
-                                        "OPEN PHONEPE / GPAY • PAY ₹$priceINR",
+                                        "OPEN PHONEPE / GPAY • PAY ₹$activePriceINR",
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                 }
@@ -1184,7 +1407,7 @@ fun ProPaymentModal(
                                 if (receiptResult != null) {
                                     val valid = receiptResult.isGenuineReceipt &&
                                         receiptResult.isSuccessStatus &&
-                                        (receiptResult.detectedAmountINR ?: 0) >= priceINR
+                                        (receiptResult.detectedAmountINR ?: 0) >= activePriceINR
                                     Surface(
                                         color = if (valid) Emerald400.copy(alpha = 0.14f) else Red500.copy(alpha = 0.14f),
                                         shape = RoundedCornerShape(10.dp),
@@ -1226,7 +1449,7 @@ fun ProPaymentModal(
                                 )
 
                                 Button(
-                                    onClick = { onSubmitUpiRequest(utrInput, receiptShot) },
+                                    onClick = { onSubmitUpiRequest(utrInput, receiptShot, selectedTier) },
                                     enabled = !uploadingReceipt && !scanningReceipt && !submittingUpi,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Emerald600,
@@ -1241,7 +1464,7 @@ fun ProPaymentModal(
                                     Icon(Icons.Rounded.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = if (submittingUpi) "CHECKING & SUBMITTING..." else "VERIFY & ACTIVATE PRO",
+                                        text = if (submittingUpi) "CHECKING & SUBMITTING..." else "ACTIVATE $selectedTier (₹$activePriceINR)",
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                 }

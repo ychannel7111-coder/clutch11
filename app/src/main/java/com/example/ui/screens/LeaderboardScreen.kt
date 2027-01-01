@@ -70,6 +70,14 @@ private data class VerifiedWinnerEntry(
     val kills: String
 )
 
+private data class ClanLeaderboardEntry(
+    val clanName: String,
+    val matchesPlayed: Int,
+    val verifiedWins: Int,
+    val totalKills: Int,
+    val sampleMembers: String
+)
+
 @Composable
 fun LeaderboardScreen(
     users: List<UserProfile>,
@@ -79,6 +87,7 @@ fun LeaderboardScreen(
     sortBy: String,
     onSortByChange: (String) -> Unit,
     onReportPlayer: (UserProfile) -> Unit,
+    onShareWinnerPoster: (matchTitle: String, modeAndMap: String, dateTime: String, teamName: String, squadRoster: String, rank: String, kills: String, prizeUC: Int, isPro: Boolean, isElite: Boolean) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> },
     contentPadding: PaddingValues
 ) {
     val ranked = remember(users, sortBy) {
@@ -123,6 +132,38 @@ fun LeaderboardScreen(
                 }
             }
         }.sortedWith(compareBy { it.rank.filter(Char::isDigit).toIntOrNull() ?: 99 })
+    }
+
+    val clanRankings = remember(matches) {
+        data class Acc(var matches: Int = 0, var wins: Int = 0, var kills: Int = 0, val members: MutableSet<String> = linkedSetOf())
+        val map = linkedMapOf<String, Acc>()
+        matches.forEach { m ->
+            m.joinedTeams.values.forEach { team ->
+                val clean = team.teamName.replace(Regex("\\s*\\[N:[^\\]]+\\]"), "").trim().uppercase()
+                if (clean.isBlank()) return@forEach
+                val acc = map.getOrPut(clean) { Acc() }
+                acc.matches += 1
+                if (team.verified) {
+                    val rankNum = team.rank.filter(Char::isDigit).toIntOrNull() ?: 99
+                    if (rankNum == 1) acc.wins += 1
+                    acc.kills += team.kills.filter(Char::isDigit).toIntOrNull() ?: 0
+                }
+                team.players.filter { it.isNotBlank() }.forEach { acc.members.add(it) }
+            }
+        }
+        map.entries.map { (name, acc) ->
+            ClanLeaderboardEntry(
+                clanName = name,
+                matchesPlayed = acc.matches,
+                verifiedWins = acc.wins,
+                totalKills = acc.kills,
+                sampleMembers = acc.members.take(4).joinToString(" • ").ifBlank { "Squad Roster" }
+            )
+        }.sortedWith(
+            compareByDescending<ClanLeaderboardEntry> { it.verifiedWins }
+                .thenByDescending { it.totalKills }
+                .thenByDescending { it.matchesPlayed }
+        )
     }
 
     val deliveredPayouts = remember(rewardRequests) {
@@ -183,6 +224,12 @@ fun LeaderboardScreen(
                             selected = sortBy == "winners",
                             onClick = { onSortByChange("winners") },
                             testTag = "leaderboard_sort_winners"
+                        )
+                        SortTogglePill(
+                            label = "Clans (${clanRankings.size})",
+                            selected = sortBy == "clans",
+                            onClick = { onSortByChange("clans") },
+                            testTag = "leaderboard_sort_clans"
                         )
                         SortTogglePill(
                             label = "By Wins",
@@ -314,6 +361,44 @@ fun LeaderboardScreen(
                                     text = "${w.matchTitle} (${w.modeAndMap}) • ${w.kills} Kills • ${w.dateTime}",
                                     style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                                 )
+                                val winnerUser = users.find { it.id == w.userId }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    Surface(
+                                        color = BrandOrangeDim,
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.55f)),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                onShareWinnerPoster(
+                                                    w.matchTitle,
+                                                    w.modeAndMap,
+                                                    w.dateTime,
+                                                    w.teamName,
+                                                    w.squadRoster,
+                                                    w.rank,
+                                                    w.kills,
+                                                    w.prizeUC,
+                                                    winnerUser?.isPro == true,
+                                                    winnerUser?.isElite == true
+                                                )
+                                            }
+                                            .testTag("winner_share_poster_${w.matchId}_${w.userId}")
+                                    ) {
+                                        Text(
+                                            text = "📸 SHARE POSTER",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = BrandOrange,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -339,6 +424,87 @@ fun LeaderboardScreen(
                             rightBadge = "UC SENT",
                             isSelf = req.userId == currentUserId
                         )
+                    }
+                }
+            }
+        } else if (sortBy == "clans") {
+            if (clanRankings.isEmpty()) {
+                item {
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Zinc800),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "No squad/clan entries yet. Join a Duo or Squad match to put your Clan on the leaderboard!",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400),
+                            modifier = Modifier.padding(24.dp)
+                        )
+                    }
+                }
+            } else {
+                item {
+                    Text(
+                        text = "TOP CLANS & SQUADS",
+                        style = MaterialTheme.typography.labelLarge.copy(color = BrandOrange)
+                    )
+                }
+                itemsIndexed(clanRankings, key = { _, c -> "clan_${c.clanName}" }) { idx, clan ->
+                    val badgeBg = when (idx) {
+                        0 -> Amber400
+                        1 -> Zinc300
+                        2 -> Color(0xFFD97706)
+                        else -> Surface800
+                    }
+                    val badgeFg = if (idx <= 1) Color.Black else Color.White
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, if (idx == 0) Amber400.copy(alpha = 0.5f) else Zinc800),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(badgeBg, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "#${idx + 1}",
+                                    style = MaterialTheme.typography.titleSmall.copy(color = badgeFg)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = clan.clanName,
+                                    style = MaterialTheme.typography.titleSmall.copy(color = Color.White),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = clan.sampleMembers,
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "${clan.verifiedWins} Wins",
+                                    style = MaterialTheme.typography.titleSmall.copy(color = Amber300)
+                                )
+                                Text(
+                                    text = "${clan.totalKills} Kills • ${clan.matchesPlayed}M",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -456,12 +622,15 @@ fun LeaderboardScreen(
                                         if (player.isPro) {
                                             Box(
                                                 modifier = Modifier
-                                                    .background(Amber400, RoundedCornerShape(4.dp))
+                                                    .background(
+                                                        if (player.isElite) Amber400 else BrandOrangeDim,
+                                                        RoundedCornerShape(4.dp)
+                                                    )
                                                     .padding(horizontal = 5.dp, vertical = 1.dp)
                                             ) {
                                                 Text(
-                                                    text = "PRO",
-                                                    color = Color.Black,
+                                                    text = if (player.isElite) "ELITE" else "PRO",
+                                                    color = if (player.isElite) Color.Black else Amber300,
                                                     fontSize = 8.5.sp,
                                                     fontWeight = FontWeight.ExtraBold
                                                 )

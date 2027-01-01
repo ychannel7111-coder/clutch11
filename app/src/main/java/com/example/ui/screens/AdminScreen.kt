@@ -131,13 +131,18 @@ fun AdminScreen(
     var proPriceInput by remember(db.economy.proPriceINR) {
         mutableStateOf(db.economy.proPriceINR.toString())
     }
+    var elitePriceInput by remember(db.economy.elitePriceINR) {
+        mutableStateOf(db.economy.elitePriceINR.toString())
+    }
     var draft by remember { mutableStateOf(NewMatchDraft()) }
     var prizeUcText by remember { mutableStateOf("60") }
     var entryCostText by remember { mutableStateOf("10") }
 
-    val proMembersCount = db.users.count { it.isPro }
+    val eliteMembersCount = db.users.count { it.isPro && it.isElite }
+    val proOnlyCount = db.users.count { it.isPro && !it.isElite }
+    val proMembersCount = proOnlyCount + eliteMembersCount
     val adRev = (db.economy.totalAdViews * db.economy.adRatePerViewINR).roundToInt()
-    val proRev = proMembersCount * db.economy.proPriceINR
+    val proRev = (proOnlyCount * db.economy.proPriceINR) + (eliteMembersCount * db.economy.elitePriceINR)
     val gross = adRev + proRev + db.economy.sponsorMonthlyINR
     val pool = ((gross * db.economy.giveawaySharePercent) / 100f).roundToInt()
 
@@ -442,7 +447,17 @@ fun AdminScreen(
                                 OutlinedTextField(
                                     value = proPriceInput,
                                     onValueChange = { proPriceInput = it.filter(Char::isDigit) },
-                                    label = { Text("PRO Price (₹)") },
+                                    label = { Text("PRO (₹)") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    colors = clutchTextFieldColors(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = elitePriceInput,
+                                    onValueChange = { elitePriceInput = it.filter(Char::isDigit) },
+                                    label = { Text("ELITE (₹)") },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     colors = clutchTextFieldColors(),
@@ -456,6 +471,7 @@ fun AdminScreen(
                                         db.economy.copy(
                                             sponsorMonthlyINR = sponsorInput.toIntOrNull() ?: 0,
                                             proPriceINR = proPriceInput.toIntOrNull() ?: 49,
+                                            elitePriceINR = elitePriceInput.toIntOrNull() ?: 99,
                                             giveawaySharePercent = sliderPercent.roundToInt()
                                         )
                                     )
@@ -780,6 +796,101 @@ fun AdminScreen(
                                     .testTag("admin_save_partner_button")
                             ) {
                                 Text("SAVE PARTNER OFFER", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    var hsTitle by remember(db.economy.homeSponsorTitle) {
+                        mutableStateOf(db.economy.homeSponsorTitle)
+                    }
+                    var hsSub by remember(db.economy.homeSponsorSubtitle) {
+                        mutableStateOf(db.economy.homeSponsorSubtitle)
+                    }
+                    var hsUrl by remember(db.economy.homeSponsorUrl) {
+                        mutableStateOf(db.economy.homeSponsorUrl)
+                    }
+                    var scheduleInput by remember(db.economy.dailyScrimSchedule) {
+                        mutableStateOf(db.economy.dailyScrimSchedule)
+                    }
+
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Amber400.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "HOME SPONSOR & DAILY SCRIM TIME",
+                                style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "Home screen pe local gaming shop / YT channel ka sponsor slot (₹500–₹2,000/week) aur fixed daily scrim timing set karo.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            OutlinedTextField(
+                                value = scheduleInput,
+                                onValueChange = { scheduleInput = it },
+                                label = { Text("Fixed Scrim Timing Strip") },
+                                placeholder = { Text("Daily 9:00 PM Scrim • Sunday Mega Lobby") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = hsTitle,
+                                onValueChange = { hsTitle = it },
+                                label = { Text("Home Sponsor Title") },
+                                placeholder = { Text("Sponsored by Nashik Esports") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = hsSub,
+                                onValueChange = { hsSub = it },
+                                label = { Text("Sponsor Subtitle") },
+                                placeholder = { Text("Gaming accessories • Tap for offer") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = hsUrl,
+                                onValueChange = { hsUrl = it },
+                                label = { Text("Sponsor Link (https://...)") },
+                                singleLine = true,
+                                colors = clutchTextFieldColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    onUpdateEconomy(
+                                        db.economy.copy(
+                                            dailyScrimSchedule = scheduleInput.trim(),
+                                            homeSponsorTitle = hsTitle.trim(),
+                                            homeSponsorSubtitle = hsSub.trim(),
+                                            homeSponsorUrl = hsUrl.trim()
+                                        )
+                                    )
+                                },
+                                colors = primaryBrandButtonColors(),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("admin_save_home_sponsor_button")
+                            ) {
+                                Text("SAVE SPONSOR & SCHEDULE", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
@@ -1332,7 +1443,7 @@ fun AdminScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        "₹${pr.amountINR} PRO • ${pr.ign}",
+                                        "₹${pr.amountINR} ${pr.tier} • ${pr.ign}",
                                         style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
                                     )
                                     Text(
@@ -1352,7 +1463,7 @@ fun AdminScreen(
                             }
                             if (pr.status == "PENDING") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SmallActionButton("Approve PRO", Emerald600, Color.White) {
+                                    SmallActionButton("Approve ${pr.tier}", Emerald600, Color.White) {
                                         onHandlePro(pr.id, "APPROVE")
                                     }
                                     SmallActionButton("Reject", Red600.copy(alpha = 0.22f), Red400) {

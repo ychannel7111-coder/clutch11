@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.clutch11.xktqzm"
     minSdk = 24
     targetSdk = 37
-    versionCode = 32
-    versionName = "3.12"
+    versionCode = 33
+    versionName = "3.13"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

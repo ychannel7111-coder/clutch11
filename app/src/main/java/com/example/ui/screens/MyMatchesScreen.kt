@@ -82,6 +82,7 @@ fun MyMatchesScreen(
     onToggleJoin: (MatchItem) -> Unit,
     onWatchLive: (MatchItem) -> Unit,
     onOpenProof: (MatchItem) -> Unit,
+    onSharePoster: (MatchItem) -> Unit = {},
     onReportHacker: (matchTitle: String) -> Unit,
     contentPadding: PaddingValues
 ) {
@@ -452,10 +453,25 @@ fun MyMatchesScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     if (!myTeam?.screenshot.isNullOrBlank()) {
-                                        Text(
-                                            text = if (myTeam?.verified == true) "VERIFIED ✓" else "Proof Sent ✓",
-                                            style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
-                                        )
+                                        Surface(
+                                            color = BrandOrangeDim,
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.5f)),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable { onSharePoster(match) }
+                                                .testTag("share_poster_${match.id}")
+                                        ) {
+                                            Text(
+                                                text = if (myTeam?.verified == true) "Poster ✓" else "Poster",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    color = BrandOrange,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
+                                            )
+                                        }
                                     }
                                     Button(
                                         onClick = { onOpenProof(match) },

@@ -377,20 +377,23 @@ fun ClutchTopHeader(
                             )
                         }
                         if (currentUser.isPro && !isSelfBanned) {
+                            val badgeLabel = if (currentUser.isElite) "ELITE" else "PRO"
+                            val badgeBg = if (currentUser.isElite) Amber400 else Surface950
+                            val badgeFg = if (currentUser.isElite) Color.Black else Amber300
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .offset(y = (-2).dp)
-                                    .background(Surface950, RoundedCornerShape(50))
+                                    .background(badgeBg, RoundedCornerShape(50))
                                     .border(1.dp, Amber400, RoundedCornerShape(50))
                                     .padding(horizontal = 5.dp, vertical = 1.dp)
                             ) {
                                 Text(
-                                    text = "PRO",
-                                    color = Amber300,
-                                    fontSize = 6.5.sp,
+                                    text = badgeLabel,
+                                    color = badgeFg,
+                                    fontSize = 6.2.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.5.sp,
+                                    letterSpacing = 0.4.sp,
                                     lineHeight = 7.sp
                                 )
                             }

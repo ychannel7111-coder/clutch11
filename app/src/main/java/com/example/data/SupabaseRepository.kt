@@ -434,19 +434,36 @@ class SupabaseRepository {
                     }
                 }
             }
+            val tierMapObj = ecoJson?.optJSONObject("userTierMap")
+            val userTierMap = buildMap<String, String> {
+                if (tierMapObj != null) {
+                    val keys = tierMapObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = tierMapObj.optString(k, "").uppercase()
+                        if (v == "ELITE" || v == "PRO") put(k, v)
+                    }
+                }
+            }
             val nowMs = System.currentTimeMillis()
             val dayMs = 24L * 60L * 60L * 1000L
             val usersWithExpiry = users.map { user ->
                 val exp = proExpiryMap[user.id]
+                val tier = userTierMap[user.id]
                 if (!user.isPro || exp == null || user.role == "admin") {
-                    user
+                    user.copy(isElite = user.isPro && tier == "ELITE")
                 } else {
                     val remainingMs = exp - nowMs
                     if (remainingMs <= 0L) {
-                        user.copy(isPro = false, proDaysLeft = 0, proExpired = true)
+                        user.copy(isPro = false, isElite = false, proDaysLeft = 0, proExpired = true)
                     } else {
                         val daysLeft = ((remainingMs + dayMs - 1L) / dayMs).toInt().coerceAtLeast(1)
-                        user.copy(isPro = true, proDaysLeft = daysLeft, proExpired = false)
+                        user.copy(
+                            isPro = true,
+                            isElite = tier == "ELITE",
+                            proDaysLeft = daysLeft,
+                            proExpired = false
+                        )
                     }
                 }
             }
@@ -478,7 +495,15 @@ class SupabaseRepository {
                 autoMatchPrizeUC = ecoJson?.optInt("autoMatchPrizeUC", 60) ?: 60,
                 autoMatchLastDate = ecoJson?.optString("autoMatchLastDate", "") ?: "",
                 antiCollusionStrict = ecoJson?.optBoolean("antiCollusionStrict", true) ?: true,
-                requireRegisteredSquadmates = ecoJson?.optBoolean("requireRegisteredSquadmates", true) ?: true
+                requireRegisteredSquadmates = ecoJson?.optBoolean("requireRegisteredSquadmates", true) ?: true,
+                elitePriceINR = ecoJson?.optInt("elitePriceINR", 99) ?: 99,
+                userTierMap = userTierMap,
+                homeSponsorTitle = ecoJson?.optString("homeSponsorTitle", "") ?: "",
+                homeSponsorSubtitle = ecoJson?.optString("homeSponsorSubtitle", "") ?: "",
+                homeSponsorUrl = ecoJson?.optString("homeSponsorUrl", "") ?: "",
+                dailyScrimSchedule = ecoJson?.optString("dailyScrimSchedule", "Daily 9:00 PM Scrim • Sunday Mega Lobby")
+                    ?.ifBlank { "Daily 9:00 PM Scrim • Sunday Mega Lobby" }
+                    ?: "Daily 9:00 PM Scrim • Sunday Mega Lobby"
             )
 
             val ucPacks = buildList {
@@ -519,22 +544,28 @@ class SupabaseRepository {
                     val p = proArr.optJSONObject(i) ?: continue
                     val rawUtr = p.optString("utr", "")
                     val hashMatch = Regex("\\s*\\[H:([A-Za-z0-9]+)\\]").find(rawUtr)
+                    val tierMatch = Regex("\\s*\\[T:(PRO|ELITE)\\]").find(rawUtr)
                     val verifiedFlag = rawUtr.contains("[V:1]")
                     val cleanUtr = rawUtr
                         .replace(Regex("\\s*\\[H:[A-Za-z0-9]+\\]"), "")
+                        .replace(Regex("\\s*\\[T:(PRO|ELITE)\\]"), "")
                         .replace(Regex("\\s*\\[V:[01]\\]"), "")
                         .trim()
+                    val amt = p.optInt("amount_inr", 49)
+                    val tier = tierMatch?.groupValues?.getOrNull(1)
+                        ?: if (amt >= (ecoJson?.optInt("elitePriceINR", 99) ?: 99)) "ELITE" else "PRO"
                     add(
                         ProRequest(
                             id = p.optString("id", ""),
                             userId = p.optString("user_id", ""),
                             ign = p.optString("ign", ""),
-                            amountINR = p.optInt("amount_inr", 49),
+                            amountINR = amt,
                             utr = cleanUtr,
                             status = p.optString("status", "PENDING"),
                             createdAt = formatDateShort(p.optString("created_at", "")),
                             proofHash = hashMatch?.groupValues?.getOrNull(1).orEmpty(),
-                            receiptVerified = verifiedFlag
+                            receiptVerified = verifiedFlag,
+                            tier = tier
                         )
                     )
                 }

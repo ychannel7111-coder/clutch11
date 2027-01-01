@@ -83,7 +83,9 @@ data class ClutchUiState(
     val proReceiptScanning: Boolean = false,
     val proReceiptResult: PaymentReceiptResult? = null,
     val proSubmitting: Boolean = false,
-    val profileSaving: Boolean = false
+    val profileSaving: Boolean = false,
+    val playerCity: String = "",
+    val checkInStreak: Int = 0
 ) {
     val currentUser: UserProfile
         get() {
@@ -155,6 +157,12 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun restoreSession() {
         viewModelScope.launch {
+            val savedCity = sessionStore.loadPlayerCity()
+            val (streakDate, streakCount) = sessionStore.loadCheckInStreak()
+            val today = getTodayIST()
+            val yest = getYesterdayIST()
+            val effectiveStreak = if (streakDate == today || streakDate == yest) streakCount else 0
+            _uiState.update { it.copy(playerCity = savedCity, checkInStreak = effectiveStreak) }
             val saved = sessionStore.loadSession()
             if (saved != null) {
                 val refreshed = repo.refreshSession(saved.refreshToken) ?: saved
@@ -724,9 +732,13 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearProReceiptResult() = _uiState.update { it.copy(proReceiptResult = null) }
 
-    fun scanProPaymentReceipt(dataUrl: String, onUtrDetected: (String) -> Unit) {
+    fun scanProPaymentReceipt(
+        dataUrl: String,
+        expectedPriceOverride: Int? = null,
+        onUtrDetected: (String) -> Unit
+    ) {
         val state = _uiState.value
-        val expectedPrice = state.db.economy.proPriceINR
+        val expectedPrice = (expectedPriceOverride ?: state.db.economy.proPriceINR).coerceAtLeast(1)
         val expectedUpi = state.db.economy.proPaymentUrl.trim()
         viewModelScope.launch {
             _uiState.update { it.copy(proReceiptScanning = true, proReceiptResult = null) }
@@ -759,11 +771,17 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun submitProUpiRequest(
         utrInput: String,
         screenshotDataUrl: String?,
+        selectedTier: String = "PRO",
         onSuccess: () -> Unit
     ) {
         val state = _uiState.value
         val s = state.session ?: return
-        val expectedPrice = state.db.economy.proPriceINR
+        val normalizedTier = if (selectedTier.equals("ELITE", ignoreCase = true)) "ELITE" else "PRO"
+        val expectedPrice = if (normalizedTier == "ELITE") {
+            state.db.economy.elitePriceINR.coerceAtLeast(state.db.economy.proPriceINR)
+        } else {
+            state.db.economy.proPriceINR
+        }
 
         if (state.db.proRequests.any { it.userId == state.currentUser.id && it.status == "PENDING" }) {
             showToast("You already have a pending PRO request under review.", ToastType.INFO)
@@ -843,6 +861,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 val payloadUtr = buildString {
                     append(finalUtr)
                     if (imgHash.isNotBlank()) append(" [H:$imgHash]")
+                    append(" [T:$normalizedTier]")
                     append(" [V:1]")
                 }
                 val res = repo.submitProRequest(
@@ -854,12 +873,12 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 _uiState.update { it.copy(proSubmitting = false) }
                 if (!res.ok) {
-                    showToast(res.message.ifBlank { "Could not submit PRO request." }, ToastType.ERROR)
+                    showToast(res.message.ifBlank { "Could not submit $normalizedTier request." }, ToastType.ERROR)
                     return@launch
                 }
                 closeProModal()
                 refreshCloudData(s)
-                showToast("PRO request submitted! Admin will approve after checking ₹$expectedPrice.")
+                showToast("$normalizedTier request submitted! Admin will approve after checking ₹$expectedPrice.")
                 onSuccess()
             } catch (e: CancellationException) {
                 throw e
@@ -890,6 +909,23 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun closePrivacyModal() = _uiState.update { it.copy(privacyModalOpen = false) }
 
     // Daily & Ad Rewards
+    fun savePlayerCity(city: String) {
+        val clean = city.trim().take(24)
+        viewModelScope.launch {
+            sessionStore.savePlayerCity(clean)
+            _uiState.update { it.copy(playerCity = clean) }
+            showToast(if (clean.isNotBlank()) "City/Clan updated: $clean" else "City/Clan cleared", ToastType.SUCCESS)
+        }
+    }
+
+    private fun getYesterdayIST(): String {
+        val cal = java.util.Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        sdf.timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        return sdf.format(cal.time)
+    }
+
     fun claimDailyCheckIn() {
         val s = _uiState.value.session ?: return
         viewModelScope.launch {
@@ -898,8 +934,18 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 showToast(res.message.ifBlank { "Already claimed today" }, ToastType.INFO)
                 return@launch
             }
+            val today = getTodayIST()
+            val yest = getYesterdayIST()
+            val (lastDate, oldCount) = sessionStore.loadCheckInStreak()
+            val newStreak = when (lastDate) {
+                today -> oldCount.coerceAtLeast(1)
+                yest -> (oldCount + 1).coerceAtLeast(1)
+                else -> 1
+            }
+            sessionStore.saveCheckInStreak(today, newStreak)
+            _uiState.update { it.copy(checkInStreak = newStreak) }
             refreshCloudData(s)
-            showToast("+50 Virtual Coins claimed!")
+            showToast("+50 Coins claimed! 🔥 Day $newStreak Streak — Watch Ad for +25 bonus!")
         }
     }
 
@@ -1612,14 +1658,19 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 val newMap = state.db.economy.proExpiryMap.toMutableMap().apply {
                     put(req.userId, thirtyDaysLater)
                 }
+                val newTierMap = state.db.economy.userTierMap.toMutableMap().apply {
+                    put(req.userId, if (req.tier.equals("ELITE", ignoreCase = true)) "ELITE" else "PRO")
+                }
                 repo.callRpc(
                     s.accessToken,
                     "admin_update_economy",
-                    JSONObject().put("p_economy", buildEconomyJson(state.db.economy.copy(proExpiryMap = newMap)))
+                    JSONObject().put("p_economy", buildEconomyJson(state.db.economy.copy(proExpiryMap = newMap, userTierMap = newTierMap)))
                 )
             }
             refreshCloudData(s)
-            showToast(if (action == "APPROVE") "PRO activated for 30 days!" else "PRO request rejected.")
+            showToast(
+                if (action == "APPROVE") "${req?.tier ?: "PRO"} activated for 30 days!" else "Membership request rejected."
+            )
         }
     }
 
@@ -1803,11 +1854,17 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 if (ts > 0L) put(userId, ts)
             }
         }
+        val tierJson = JSONObject().apply {
+            updated.userTierMap.forEach { (userId, tier) ->
+                if (tier == "PRO" || tier == "ELITE") put(userId, tier)
+            }
+        }
         return JSONObject()
             .put("totalAdViews", updated.totalAdViews)
             .put("adRatePerViewINR", updated.adRatePerViewINR)
             .put("sponsorMonthlyINR", updated.sponsorMonthlyINR)
             .put("proPriceINR", updated.proPriceINR)
+            .put("elitePriceINR", updated.elitePriceINR)
             .put("giveawaySharePercent", updated.giveawaySharePercent)
             .put("maxAdsPerDay", updated.maxAdsPerDay)
             .put("latestVersionCode", updated.latestVersionCode)
@@ -1816,10 +1873,15 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             .put("updateMessage", updated.updateMessage)
             .put("partnerOfferTitle", updated.partnerOfferTitle)
             .put("partnerOfferUrl", updated.partnerOfferUrl)
+            .put("homeSponsorTitle", updated.homeSponsorTitle)
+            .put("homeSponsorSubtitle", updated.homeSponsorSubtitle)
+            .put("homeSponsorUrl", updated.homeSponsorUrl)
+            .put("dailyScrimSchedule", updated.dailyScrimSchedule)
             .put("proPaymentUrl", updated.proPaymentUrl.trim())
             .put("admobBannerUnitId", updated.admobBannerUnitId.trim())
             .put("admobRewardedUnitId", updated.admobRewardedUnitId.trim())
             .put("proExpiryMap", expiryJson)
+            .put("userTierMap", tierJson)
             .put("autoDailyMatchEnabled", updated.autoDailyMatchEnabled)
             .put("autoMatchErangel", updated.autoMatchErangel)
             .put("autoMatchLivik", updated.autoMatchLivik)
