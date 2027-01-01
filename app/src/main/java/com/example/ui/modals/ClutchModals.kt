@@ -403,6 +403,11 @@ fun SubmitProofModal(
                     )
                 }
 
+                Text(
+                    text = "Sirf asli BGMI Chicken Dinner / Scoreboard screenshot upload karein — koi aur photo automatic reject ho jaayegi.",
+                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                )
+
                 val bmp = remember(screenshot) { ImageUtils.decodeDataUrlBitmap(screenshot) }
                 Box(
                     modifier = Modifier
@@ -525,11 +530,11 @@ fun SubmitProofModal(
 
                 Button(
                     onClick = {
-                        if (rank.isNotBlank() && kills.isNotBlank()) {
+                        if (rank.isNotBlank() && kills.isNotBlank() && !screenshot.isNullOrBlank()) {
                             onSubmit(rank, kills, screenshot)
                         }
                     },
-                    enabled = !uploading && rank.isNotBlank() && kills.isNotBlank(),
+                    enabled = !uploading && !aiChecking && rank.isNotBlank() && kills.isNotBlank() && !screenshot.isNullOrBlank(),
                     colors = primaryBrandButtonColors(),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -537,7 +542,10 @@ fun SubmitProofModal(
                         .height(48.dp)
                         .testTag("proof_submit_button")
                 ) {
-                    Text("SUBMIT PROOF", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = if (aiChecking) "VERIFYING BGMI SCREENSHOT..." else "SUBMIT PROOF",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }

@@ -599,7 +599,10 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun openWatchLive(match: MatchItem?) = _uiState.update { it.copy(watchLiveMatch = match) }
     fun openPrizeModal(match: MatchItem?) = _uiState.update { it.copy(prizeModalMatch = match) }
     fun openJoinModal(match: MatchItem?) = _uiState.update { it.copy(joinModalMatch = match) }
+    private var lastCheckedProofKey: String = ""
+
     fun openProofModal(match: MatchItem?) = _uiState.update {
+        lastCheckedProofKey = ""
         it.copy(proofModalMatch = match, aiCheckResult = null, aiChecking = false)
     }
 
@@ -624,6 +627,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                     expectedDateTime = proofMatch?.dateTime.orEmpty(),
                     expectedSquadPlayers = proofMatch?.joinedTeams?.get(snapshot.currentUser.id)?.players.orEmpty()
                 )
+                lastCheckedProofKey = "${proofMatch?.id.orEmpty()}|${screenshotDataUrl.hashCode()}|${claimedRank.trim()}|${claimedKills.trim()}"
                 _uiState.update { it.copy(aiChecking = false, aiCheckResult = result) }
             } catch (e: TimeoutCancellationException) {
                 Log.e("ClutchViewModel", "Result verification check timed out", e)
@@ -1138,7 +1142,8 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
 
     fun compressProofUri(uri: Uri, onReady: (String?) -> Unit) {
         viewModelScope.launch {
-            _uiState.update { it.copy(proofUploading = true) }
+            lastCheckedProofKey = ""
+            _uiState.update { it.copy(proofUploading = true, aiCheckResult = null) }
             val dataUrl = ImageUtils.compressUriToDataUrl(getApplication(), uri)
             _uiState.update { it.copy(proofUploading = false) }
             onReady(dataUrl)
@@ -1148,8 +1153,12 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     fun submitMatchProof(matchId: String, rank: String, kills: String, screenshot: String?) {
         val state = _uiState.value
         val s = state.session ?: return
+        if (screenshot.isNullOrBlank()) {
+            showToast("Please upload your BGMI result screenshot first!", ToastType.ERROR)
+            return
+        }
         val match = state.db.matches.find { it.id == matchId }
-        if (match != null && !screenshot.isNullOrBlank()) {
+        if (match != null) {
             val dupUid = AntiCheatHelper.findDuplicateScreenshotUser(match, state.currentUser.id, screenshot)
             if (dupUid != null) {
                 showToast(
@@ -1159,12 +1168,59 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 return
             }
         }
+        val checkKey = "$matchId|${screenshot.hashCode()}|${rank.trim()}|${kills.trim()}"
         viewModelScope.launch {
+            var verdictResult = if (lastCheckedProofKey == checkKey) state.aiCheckResult else null
+            if (verdictResult == null || verdictResult.verdict == AiVerdict.ERROR) {
+                _uiState.update { it.copy(aiChecking = true, aiCheckResult = null) }
+                verdictResult = try {
+                    aiVerifier.verifyScreenshot(
+                        screenshotDataUrl = screenshot,
+                        claimedRank = rank.trim(),
+                        claimedKills = kills.trim(),
+                        matchMode = match?.mode ?: "SQUAD",
+                        expectedIgn = state.currentUser.ign,
+                        expectedMap = match?.map.orEmpty(),
+                        expectedDateTime = match?.dateTime.orEmpty(),
+                        expectedSquadPlayers = match?.joinedTeams?.get(state.currentUser.id)?.players.orEmpty()
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("ClutchViewModel", "Pre-submit screenshot check error; allowing manual admin review", e)
+                    null
+                }
+                if (verdictResult != null) {
+                    lastCheckedProofKey = checkKey
+                }
+                _uiState.update { it.copy(aiChecking = false, aiCheckResult = verdictResult) }
+            }
+
+            if (verdictResult != null) {
+                when (verdictResult.verdict) {
+                    AiVerdict.NOT_BGMI_RESULT -> {
+                        showToast(
+                            "Not a BGMI result screenshot! Sirf asli BGMI match end-screen upload karein.",
+                            ToastType.ERROR
+                        )
+                        return@launch
+                    }
+                    AiVerdict.MISMATCH -> {
+                        showToast(
+                            "Stats mismatch! Screenshot shows Rank ${verdictResult.detectedRank}, ${verdictResult.detectedKills} Kills.",
+                            ToastType.ERROR
+                        )
+                        return@launch
+                    }
+                    else -> Unit
+                }
+            }
+
             val params = JSONObject()
                 .put("p_match_id", matchId)
                 .put("p_rank", rank.trim())
                 .put("p_kills", kills.trim())
-                .put("p_screenshot", screenshot ?: JSONObject.NULL)
+                .put("p_screenshot", screenshot)
             val res = repo.callRpc(s.accessToken, "submit_match_proof", params)
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Failed to upload proof." }, ToastType.ERROR)
