@@ -548,9 +548,12 @@
         })
         .then((release) => {
           const assets = Array.isArray(release.assets) ? release.assets : [];
-          const apk = assets.find((a) => a.name && a.name.toLowerCase().endsWith(".apk"));
+          const apk =
+            assets.find((a) => a.name && a.name.toLowerCase() === "clutchzone.apk") ||
+            assets.find((a) => a.name && a.name.toLowerCase().endsWith(".apk"));
           if (apk && apk.browser_download_url) {
             btn.href = apk.browser_download_url;
+            btn.download = apk.name;
             const mb = (apk.size / (1024 * 1024)).toFixed(1);
             sizePill.textContent = mb + " MB APK";
             downloadedSizeLabel = "Download ClutchZone APK (" + mb + " MB)";
