@@ -108,6 +108,7 @@ fun AdminScreen(
     adminAiResults: Map<String, AiVerificationResult> = emptyMap(),
     onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit = { _, _, _, _, _, _ -> },
     onCopy: (text: String, label: String) -> Unit = { _, _ -> },
+    onOpenUrl: (url: String) -> Unit = {},
     contentPadding: PaddingValues
 ) {
     BackHandler(onBack = onBack)
@@ -1107,6 +1108,36 @@ fun AdminScreen(
             }
 
             "rewards" -> {
+                item {
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "UC TOP-UP SHORTCUTS",
+                                style = MaterialTheme.typography.labelLarge.copy(color = BrandOrange)
+                            )
+                            Text(
+                                text = "Tap 'Accept & Midasbuy' on any UC request below to auto-copy Player ID, accept the request, and open Midasbuy directly.",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SmallActionButton("Open Midasbuy", BrandOrange, Color.White) {
+                                    onOpenUrl("https://www.midasbuy.com/midasbuy/in/buy/pubgmob")
+                                }
+                                SmallActionButton("Open UniPin BGMI", Surface800, Color.White) {
+                                    onOpenUrl("https://www.unipin.com/in/bgmi")
+                                }
+                            }
+                        }
+                    }
+                }
                 if (db.proRequests.isEmpty() && db.rewardRequests.isEmpty()) {
                     item {
                         EmptyAdminCard("No pending PRO or UC requests.")
@@ -1168,23 +1199,36 @@ fun AdminScreen(
                         border = BorderStroke(1.dp, Zinc800),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "${req.ucAmount} UC • ${req.ign}",
-                                    style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
-                                )
-                                Text(
-                                    "ID: ${req.playerId} • ${req.status}",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
-                                )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "${req.ucAmount} UC • ${req.ign}",
+                                        style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                                    )
+                                    Text(
+                                        "ID: ${req.playerId} • ${req.status}",
+                                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                    )
+                                }
+                                SmallActionButton("Copy ID", Surface800, Color.White) {
+                                    onCopy(req.playerId, "BGMI Player ID")
+                                }
                             }
                             if (req.status == "PENDING") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SmallActionButton("Accept & Midasbuy", BrandOrange, Color.White) {
+                                        onCopy(req.playerId, "BGMI Player ID")
+                                        onHandleReward(req.id, "APPROVE")
+                                        onOpenUrl("https://www.midasbuy.com/midasbuy/in/buy/pubgmob")
+                                    }
                                     SmallActionButton("Sent", Emerald600, Color.White) {
                                         onHandleReward(req.id, "APPROVE")
                                     }
