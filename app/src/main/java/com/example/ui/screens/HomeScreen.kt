@@ -51,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -123,7 +125,30 @@ fun HomeScreen(
     val filters = listOf("All", "Solo", "Duo", "Squad", "TDM")
     val today = getTodayIST()
     val adsToday = if (economy.lastAdDate == today) economy.adsWatchedTodayBySelf else 0
+    val liveMatchCount = matches.count { it.status.equals("LIVE", ignoreCase = true) }
+    val activePrizePoolUc = matches
+        .filter { !it.status.equals("COMPLETED", ignoreCase = true) }
+        .sumOf { it.prizeUC }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Surface950)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            BrandOrange.copy(alpha = 0.14f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.82f, 40.dp.toPx()),
+                        radius = size.width * 0.95f
+                    ),
+                    radius = size.width * 0.95f,
+                    center = Offset(size.width * 0.82f, 40.dp.toPx())
+                )
+            }
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -157,10 +182,13 @@ fun HomeScreen(
             }
         }
 
-        // Hero Banner with generated artwork
+        // Hero Banner with generated artwork & real live arena stats
         item {
             HeroBannerCard(
                 isPro = currentUser.isPro,
+                liveCount = liveMatchCount,
+                prizePoolUc = activePrizePoolUc,
+                userWins = currentUser.wins,
                 onOpenPro = onOpenPro,
                 onGoToMyMatches = onGoToMyMatches
             )
@@ -184,7 +212,7 @@ fun HomeScreen(
                 )
                 QuickEarnCard(
                     title = if (currentUser.isPro) "VIP Pro Hub" else "Pro Tools",
-                    subtitle = if (currentUser.isPro) "4F/5F Layouts & 20 Pros Unlocked" else "4F/5F Layouts • 20 Pro Sensi",
+                    subtitle = "Pro Sensi & Claw",
                     accent = if (currentUser.isPro) Amber400 else Emerald400,
                     icon = Icons.Rounded.Tune,
                     onClick = onOpenTools,
@@ -199,7 +227,7 @@ fun HomeScreen(
             Surface(
                 color = Surface850,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Amber400.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, Amber400.copy(alpha = 0.42f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
@@ -207,42 +235,65 @@ fun HomeScreen(
                     .testTag("home_open_guide_card")
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Amber400.copy(alpha = 0.12f), Surface850, Surface900)
+                            )
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .background(Amber400.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
+                            .background(Amber400.copy(alpha = 0.18f), RoundedCornerShape(12.dp))
+                            .border(1.dp, Amber400.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Translate,
                             contentDescription = "New Player Guide & Languages",
-                            tint = Amber400,
-                            modifier = Modifier.size(22.dp)
+                            tint = Amber300,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
                             text = "New Player Guide & Benefits",
                             style = MaterialTheme.typography.titleSmall.copy(
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
-                            )
-                        )
-                        Text(
-                            text = "English • हिंदी • मराठी • ಕನ್ನಡ • తెలుగు • தமிழ்",
-                            style = MaterialTheme.typography.bodySmall.copy(color = Amber300, fontSize = 11.5.sp),
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("EN", "हि", "मर", "ಕ", "తె", "த").forEach { code ->
+                                Box(
+                                    modifier = Modifier
+                                        .background(Surface950.copy(alpha = 0.85f), RoundedCornerShape(5.dp))
+                                        .border(1.dp, Amber400.copy(alpha = 0.25f), RoundedCornerShape(5.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = code,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = Amber300,
+                                            fontSize = 9.5.sp
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
                     }
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = Zinc400
+                        tint = Amber300
                     )
                 }
             }
@@ -250,16 +301,28 @@ fun HomeScreen(
 
         // Daily Check-In Bonus Card
         item {
+            val accentColor = if (hasClaimedToday) Emerald400 else BrandOrange
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, Zinc800),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (hasClaimedToday) Emerald400.copy(alpha = 0.28f) else BrandOrange.copy(alpha = 0.48f)
+                ),
                 color = Surface850,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
-                        .background(Brush.horizontalGradient(listOf(Surface850, Surface800)))
-                        .padding(16.dp),
+                        .background(
+                            Brush.horizontalGradient(
+                                if (hasClaimedToday) {
+                                    listOf(Surface850, Surface900)
+                                } else {
+                                    listOf(BrandOrangeDim.copy(alpha = 0.22f), Surface850, Surface800)
+                                }
+                            )
+                        )
+                        .padding(15.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
@@ -268,34 +331,35 @@ fun HomeScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .background(BrandOrangeDim, RoundedCornerShape(12.dp))
-                                .border(1.dp, BrandOrange.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                                .size(44.dp)
+                                .background(accentColor.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                                .border(1.dp, accentColor.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             CoinIcon(modifier = Modifier.size(22.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Daily Check-in Bonus",
+                                    text = "Daily Check-in",
                                     style = MaterialTheme.typography.titleMedium.copy(color = Color.White),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
+                                    softWrap = false
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .background(BrandOrangeDim, RoundedCornerShape(50))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        .background(accentColor.copy(alpha = 0.16f), RoundedCornerShape(50))
+                                        .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(50))
+                                        .padding(horizontal = 9.dp, vertical = 3.dp)
                                 ) {
                                     Text(
-                                        text = "+50 COINS",
+                                        text = if (hasClaimedToday) "DONE ✓" else "+50 COINS",
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            color = BrandOrange,
+                                            color = accentColor,
                                             fontSize = 9.5.sp
                                         ),
                                         maxLines = 1,
@@ -310,7 +374,9 @@ fun HomeScreen(
                                 } else {
                                     "Claim +50 free virtual coins once per day"
                                 },
-                                style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400)
+                                style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -434,22 +500,45 @@ fun HomeScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .width(5.dp)
-                            .height(20.dp)
-                            .background(BrandOrange, RoundedCornerShape(4.dp))
-                    )
-                    Text(
-                        text = "UPCOMING MATCHES",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            color = Color.White,
-                            letterSpacing = 0.8.sp
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(5.dp)
+                                .height(20.dp)
+                                .background(
+                                    Brush.verticalGradient(listOf(BrandOrange, Amber400)),
+                                    RoundedCornerShape(4.dp)
+                                )
                         )
-                    )
+                        Text(
+                            text = "UPCOMING MATCHES",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                color = Color.White,
+                                letterSpacing = 0.8.sp
+                            )
+                        )
+                    }
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, Zinc800)
+                    ) {
+                        Text(
+                            text = "${matches.size} OPEN",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = BrandOrange,
+                                fontSize = 9.5.sp
+                            ),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 Surface(
@@ -470,7 +559,13 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) BrandOrange else Color.Transparent)
+                                    .background(
+                                        if (selected) {
+                                            Brush.horizontalGradient(listOf(BrandOrange, Color(0xFFFF7A2F)))
+                                        } else {
+                                            Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                                        }
+                                    )
                                     .clickable { onModeFilterChange(tab) }
                                     .padding(horizontal = 16.dp, vertical = 10.dp)
                                     .testTag("mode_filter_${tab.lowercase()}"),
@@ -523,11 +618,15 @@ fun HomeScreen(
             }
         }
     }
+    }
 }
 
 @Composable
 private fun HeroBannerCard(
     isPro: Boolean,
+    liveCount: Int,
+    prizePoolUc: Int,
+    userWins: Int,
     onOpenPro: () -> Unit,
     onGoToMyMatches: () -> Unit
 ) {
@@ -536,8 +635,9 @@ private fun HeroBannerCard(
     } else null
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.38f)),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.2.dp, BrandOrange.copy(alpha = 0.52f)),
+        shadowElevation = 14.dp,
         color = Surface850,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -550,25 +650,44 @@ private fun HeroBannerCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
             )
-            // Readability gradient overlay — dark on left for text, clear on right for gamer silhouette
+            // Readability vignette + tactical esports HUD brackets
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
-                                Surface950.copy(alpha = 0.85f),
-                                Surface950.copy(alpha = 0.45f),
+                                Surface950.copy(alpha = 0.90f),
+                                Surface950.copy(alpha = 0.52f),
                                 Color.Transparent
                             )
                         )
                     )
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Surface950.copy(alpha = 0.25f),
+                                Color.Transparent,
+                                Surface950.copy(alpha = 0.72f)
+                            )
+                        )
+                    )
+                    .drawBehind {
+                        val len = 16.dp.toPx()
+                        val pad = 10.dp.toPx()
+                        val sw = 1.6.dp.toPx()
+                        val hud = BrandOrange.copy(alpha = 0.6f)
+                        drawLine(hud, Offset(pad, pad), Offset(pad + len, pad), sw)
+                        drawLine(hud, Offset(pad, pad), Offset(pad, pad + len), sw)
+                        drawLine(hud, Offset(size.width - pad, pad), Offset(size.width - pad - len, pad), sw)
+                        drawLine(hud, Offset(size.width - pad, pad), Offset(size.width - pad, pad + len), sw)
+                    }
             )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -576,9 +695,9 @@ private fun HeroBannerCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = BrandOrangeDim,
+                        color = Surface950.copy(alpha = 0.72f),
                         shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.45f))
+                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.5f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -590,7 +709,8 @@ private fun HeroBannerCard(
                                 text = "ZERO DEPOSIT • FAIR PLAY",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = BrandOrange,
-                                    fontSize = 9.5.sp
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 0.6.sp
                                 ),
                                 maxLines = 1
                             )
@@ -601,7 +721,7 @@ private fun HeroBannerCard(
                         Surface(
                             color = Amber400.copy(alpha = 0.16f),
                             shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, Amber400.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, Amber400.copy(alpha = 0.5f)),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(50))
@@ -631,48 +751,132 @@ private fun HeroBannerCard(
                     }
                 }
 
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         text = "PLAY FREE.",
                         style = MaterialTheme.typography.displayMedium.copy(
                             color = Color.White,
-                            lineHeight = 28.sp
+                            fontSize = 28.sp,
+                            lineHeight = 30.sp,
+                            letterSpacing = 0.8.sp
                         )
                     )
                     Text(
                         text = "CLUTCH THE UC.",
                         style = MaterialTheme.typography.displayMedium.copy(
                             color = BrandOrange,
-                            lineHeight = 28.sp
+                            fontSize = 28.sp,
+                            lineHeight = 30.sp,
+                            letterSpacing = 0.8.sp
                         )
                     )
                 }
 
                 Text(
                     text = "Daily BGMI scrims with UC giveaways. Join with virtual coins, no deposits ever.",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300),
-                    modifier = Modifier.fillMaxWidth(0.86f)
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Zinc200),
+                    modifier = Modifier.fillMaxWidth(0.82f)
                 )
 
-                Button(
-                    onClick = onGoToMyMatches,
-                    colors = primaryBrandButtonColors(),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("hero_my_matches_button")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("MY MATCHES", style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.horizontalGradient(listOf(BrandOrange, Color(0xFFFF7A2F)))
+                            )
+                            .border(1.dp, Color(0xFFFFB285).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .clickable(onClick = onGoToMyMatches)
+                            .height(48.dp)
+                            .padding(horizontal = 18.dp)
+                            .testTag("hero_my_matches_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "MY MATCHES",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    color = Color.White,
+                                    letterSpacing = 0.8.sp
+                                )
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Live Esports Stats Ribbon (Real DB values only)
+                Surface(
+                    color = Surface950.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Zinc800.copy(alpha = 0.9f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HeroStatCell(
+                            label = "LIVE NOW",
+                            value = "$liveCount Match${if (liveCount == 1) "" else "es"}",
+                            valueColor = if (liveCount > 0) Emerald400 else Zinc200
+                        )
+                        Box(modifier = Modifier.width(1.dp).height(24.dp).background(Zinc800))
+                        HeroStatCell(
+                            label = "PRIZE POOL",
+                            value = "$prizePoolUc UC",
+                            valueColor = Amber300
+                        )
+                        Box(modifier = Modifier.width(1.dp).height(24.dp).background(Zinc800))
+                        HeroStatCell(
+                            label = "YOUR WINS",
+                            value = "$userWins",
+                            valueColor = BrandOrange
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HeroStatCell(
+    label: String,
+    value: String,
+    valueColor: Color
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall.copy(
+                color = valueColor,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            ),
+            maxLines = 1
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = Zinc400,
+                fontSize = 8.5.sp,
+                letterSpacing = 0.6.sp
+            ),
+            maxLines = 1
+        )
     }
 }
 
@@ -689,21 +893,28 @@ private fun QuickEarnCard(
     Surface(
         color = Surface850,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Zinc800),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(accent.copy(alpha = 0.12f), Surface850, Surface900)
+                    )
+                )
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .background(accent.copy(alpha = 0.16f), RoundedCornerShape(10.dp)),
+                    .background(accent.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
+                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -721,7 +932,7 @@ private fun QuickEarnCard(
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 10.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc300, fontSize = 10.5.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

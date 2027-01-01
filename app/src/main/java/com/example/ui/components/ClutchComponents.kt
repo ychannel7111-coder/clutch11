@@ -379,16 +379,18 @@ fun ClutchTopHeader(
                         if (currentUser.isPro && !isSelfBanned) {
                             Box(
                                 modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .offset(x = (-2).dp, y = (-4).dp)
-                                    .background(Amber400, RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 3.dp, vertical = 1.dp)
+                                    .align(Alignment.BottomCenter)
+                                    .offset(y = (-2).dp)
+                                    .background(Surface950, RoundedCornerShape(50))
+                                    .border(1.dp, Amber400, RoundedCornerShape(50))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
                             ) {
                                 Text(
                                     text = "PRO",
-                                    color = Color.Black,
+                                    color = Amber300,
                                     fontSize = 6.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.5.sp,
                                     lineHeight = 7.sp
                                 )
                             }
@@ -400,7 +402,15 @@ fun ClutchTopHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Zinc800.copy(alpha = 0.85f))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                BrandOrange.copy(alpha = 0.55f),
+                                Zinc800.copy(alpha = 0.9f),
+                                BrandOrange.copy(alpha = 0.25f)
+                            )
+                        )
+                    )
             )
         }
     }
