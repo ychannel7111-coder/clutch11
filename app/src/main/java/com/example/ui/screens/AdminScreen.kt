@@ -535,7 +535,7 @@ fun AdminScreen(
                                 style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
                             )
                             Text(
-                                text = "Set a higher Version Code to prompt users to update via Google Play Store.",
+                                text = "Set a higher Version Code to prompt users. Use your download website URL now, or Play Store URL after launch.",
                                 style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                             )
                             Row(
@@ -566,8 +566,8 @@ fun AdminScreen(
                             OutlinedTextField(
                                 value = updateUrlInput,
                                 onValueChange = { updateUrlInput = it },
-                                label = { Text("Play Store URL (optional)") },
-                                placeholder = { Text("https://play.google.com/store/apps/details?id=...") },
+                                label = { Text("Update Website or Play Store URL") },
+                                placeholder = { Text("https://ychannel7111-coder.github.io/clutch11/") },
                                 singleLine = true,
                                 colors = clutchTextFieldColors(),
                                 shape = RoundedCornerShape(12.dp),

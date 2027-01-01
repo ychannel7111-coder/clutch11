@@ -45,6 +45,7 @@ fun UpdateAvailableModal(
     latestVersionName: String,
     latestVersionCode: Int,
     updateMessage: String,
+    isWebsiteUpdate: Boolean = false,
     onUpdateOnPlay: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -98,7 +99,11 @@ fun UpdateAvailableModal(
 
                 Text(
                     text = updateMessage.ifBlank {
-                        "A new version of Clutch11 is available on Google Play with the latest matches and improvements."
+                        if (isWebsiteUpdate) {
+                            "A new version of Clutch11 is ready with the latest features, anti-cheat upgrades, and fixes."
+                        } else {
+                            "A new version of Clutch11 is available on Google Play with the latest matches and improvements."
+                        }
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300),
                     textAlign = TextAlign.Center
@@ -119,7 +124,10 @@ fun UpdateAvailableModal(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("UPDATE ON GOOGLE PLAY", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        if (isWebsiteUpdate) "DOWNLOAD UPDATE" else "UPDATE ON GOOGLE PLAY",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
 
                 TextButton(

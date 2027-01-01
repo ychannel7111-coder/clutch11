@@ -42,6 +42,22 @@ object AppUpdateHelper {
         return host == "play.google.com" || host.endsWith(".play.google.com")
     }
 
+    fun openUpdateDestination(context: Context, rawUrl: String = "") {
+        val trimmed = rawUrl.trim()
+        if (isValidHttpsUrl(trimmed) && !isPlayStoreUpdateUrl(trimmed)) {
+            try {
+                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmed))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(webIntent)
+                return
+            } catch (_: Exception) {
+                Toast.makeText(context, "Unable to open update page.", Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+        openPlayStoreUpdate(context, trimmed)
+    }
+
     fun openPlayStoreUpdate(context: Context, rawUrl: String = "") {
         val packageName = context.packageName
         val marketUri = Uri.parse("market://details?id=$packageName")

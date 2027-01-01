@@ -613,13 +613,16 @@ private fun Clutch11App(
         remoteCode > installedVersion.versionCode &&
         dismissedUpdateCode < remoteCode
     ) {
+        val isWebsiteUpdate = AppUpdateHelper.isValidHttpsUrl(remoteUrl) &&
+            !AppUpdateHelper.isPlayStoreUpdateUrl(remoteUrl)
         UpdateAvailableModal(
             currentVersionName = installedVersion.versionName,
             latestVersionName = state.db.economy.latestVersionName,
             latestVersionCode = remoteCode,
             updateMessage = state.db.economy.updateMessage,
+            isWebsiteUpdate = isWebsiteUpdate,
             onUpdateOnPlay = {
-                AppUpdateHelper.openPlayStoreUpdate(
+                AppUpdateHelper.openUpdateDestination(
                     context = context,
                     rawUrl = remoteUrl
                 )
