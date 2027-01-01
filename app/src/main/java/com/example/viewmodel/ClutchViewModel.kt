@@ -29,6 +29,7 @@ import com.example.util.ImageUtils
 import com.example.utils.AntiCheatHelper
 import com.example.utils.MatchNotificationHelper
 import com.example.utils.MatchTimeHelper
+import com.example.utils.SquadPrizeHelper
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -1430,19 +1431,82 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun adminVerifyWinner(matchId: String, userId: String, bonus: Int = 50) {
-        val s = _uiState.value.session ?: return
+        adminVerifyWinnerWithSplit(
+            matchId = matchId,
+            captainUserId = userId,
+            totalCoins = bonus,
+            mvpIgn = null,
+            mvpSharePercent = 40
+        )
+    }
+
+    fun adminVerifyWinnerWithSplit(
+        matchId: String,
+        captainUserId: String,
+        totalCoins: Int,
+        mvpIgn: String?,
+        mvpSharePercent: Int = 40
+    ) {
+        val state = _uiState.value
+        val s = state.session ?: return
+        val match = state.db.matches.find { it.id == matchId }
+        if (match == null) {
+            showToast("Match not found.", ToastType.ERROR)
+            return
+        }
+        val plan = SquadPrizeHelper.buildSquadSplit(
+            match = match,
+            captainUserId = captainUserId,
+            allUsers = state.db.users,
+            economy = state.db.economy,
+            ucPacks = state.db.ucPacks,
+            totalCoins = totalCoins,
+            mvpIgn = mvpIgn,
+            mvpSharePercent = mvpSharePercent
+        )
+        val coinsByUserId = linkedMapOf<String, Int>()
+        coinsByUserId[captainUserId] = 0
+        plan.members.forEach { member ->
+            val targetUid = member.userId ?: captainUserId
+            coinsByUserId[targetUid] = (coinsByUserId[targetUid] ?: 0) + member.coins
+        }
+        val captainCoins = coinsByUserId[captainUserId] ?: 0
+
         viewModelScope.launch {
             val params = JSONObject()
                 .put("p_match_id", matchId)
-                .put("p_user_id", userId)
-                .put("p_bonus", bonus)
+                .put("p_user_id", captainUserId)
+                .put("p_bonus", captainCoins)
             val res = repo.callRpc(s.accessToken, "admin_verify_winner", params)
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Verify failed." }, ToastType.ERROR)
                 return@launch
             }
+            var creditedPlayers = 1
+            var creditedCoins = captainCoins
+            coinsByUserId.forEach { (uid, memberCoins) ->
+                if (uid != captainUserId && memberCoins > 0) {
+                    val adjParams = JSONObject()
+                        .put("p_user_id", uid)
+                        .put("p_coin_delta", memberCoins)
+                        .put("p_win_delta", 1)
+                        .put("p_toggle_pro", false)
+                        .put("p_toggle_ban", false)
+                    val adjRes = repo.callRpc(s.accessToken, "admin_adjust_user", adjParams)
+                    if (adjRes.ok) {
+                        creditedPlayers++
+                        creditedCoins += memberCoins
+                    }
+                }
+            }
             refreshCloudData(s)
-            showToast("Winner Verified!")
+            showToast(
+                if (creditedPlayers > 1) {
+                    "Verified! $creditedCoins Coins split across $creditedPlayers squad players."
+                } else {
+                    "Winner Verified (+$creditedCoins Coins)!"
+                }
+            )
         }
     }
 

@@ -89,6 +89,7 @@ import com.example.util.ImageUtils
 import com.example.utils.AntiCheatHelper
 import com.example.utils.CollusionPairAlert
 import com.example.utils.MatchTimeHelper
+import com.example.utils.SquadPrizeHelper
 import kotlin.math.roundToInt
 
 @Composable
@@ -99,6 +100,9 @@ fun AdminScreen(
     onUpdateMatch: (matchId: String, status: String, roomId: String, roomPass: String) -> Unit,
     onDeleteMatch: (matchId: String) -> Unit,
     onVerifyWinner: (matchId: String, userId: String, bonus: Int) -> Unit,
+    onVerifyWinnerSplit: (matchId: String, captainUserId: String, totalCoins: Int, mvpIgn: String?, mvpSharePercent: Int) -> Unit = { mId, uId, total, _, _ ->
+        onVerifyWinner(mId, uId, total)
+    },
     onHandleReward: (reqId: String, action: String) -> Unit,
     onHandlePro: (reqId: String, action: String) -> Unit,
     onBanFromReport: (reportId: String, playerId: String) -> Unit,
@@ -264,6 +268,37 @@ fun AdminScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+
+                item {
+                    val coinsPerUc = remember(db.ucPacks) { SquadPrizeHelper.estimateCoinsPerUc(db.ucPacks) }
+                    val safeMaxCoins = remember(pool, coinsPerUc) {
+                        ((pool / 1.25f) * coinsPerUc).roundToInt().coerceAtLeast(0)
+                    }
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "SQUAD PRIZE SPLIT • ZERO LOSS RULE",
+                                style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
+                            )
+                            Text(
+                                text = "Winner Squad ke 4 players mein FIXED total budget split hota hai (e.g. 60 Coins = MVP 24 + 3 Teammates 12 each). Aapka 4× kharcha nahi hoga!",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                            )
+                            Text(
+                                text = "Safe Giveaway Limit: ~$safeMaxCoins Coins total (₹$pool) • Your Profit: ₹${(gross - pool).coerceAtLeast(0)} (${100 - db.economy.giveawaySharePercent}%)",
+                                style = MaterialTheme.typography.labelSmall.copy(color = Amber300)
+                            )
                         }
                     }
                 }
@@ -1125,7 +1160,7 @@ fun AdminScreen(
                         db = db,
                         onUpdate = onUpdateMatch,
                         onDelete = onDeleteMatch,
-                        onVerifyWinner = onVerifyWinner,
+                        onVerifySplit = onVerifyWinnerSplit,
                         onBanTeamUser = onBanTeamUser,
                         onBanColludingPair = onBanColludingPair,
                         adminAiCheckingKey = adminAiCheckingKey,
@@ -1504,7 +1539,7 @@ private fun AdminMatchRow(
     db: ClutchDb,
     onUpdate: (matchId: String, status: String, roomId: String, roomPass: String) -> Unit,
     onDelete: (matchId: String) -> Unit,
-    onVerifyWinner: (matchId: String, userId: String, bonus: Int) -> Unit,
+    onVerifySplit: (matchId: String, captainUserId: String, totalCoins: Int, mvpIgn: String?, mvpSharePercent: Int) -> Unit,
     onBanTeamUser: (userId: String) -> Unit,
     onBanColludingPair: (userIdA: String, userIdB: String) -> Unit,
     adminAiCheckingKey: String?,
@@ -1519,6 +1554,7 @@ private fun AdminMatchRow(
     var confirmBanTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var confirmPairBanTarget by remember { mutableStateOf<CollusionPairAlert?>(null) }
     var confirmFlaggedVerify by remember { mutableStateOf<Triple<String, String, List<String>>?>(null) }
+    var verifySplitTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     confirmBanTarget?.let { (banUid, banName) ->
         AlertDialog(
@@ -1608,7 +1644,7 @@ private fun AdminMatchRow(
                 TextButton(
                     onClick = {
                         confirmFlaggedVerify = null
-                        onVerifyWinner(match.id, verifyUid, 50)
+                        verifySplitTarget = verifyUid to teamLabel
                     }
                 ) {
                     Text("VERIFY ANYWAY", style = MaterialTheme.typography.labelLarge.copy(color = BrandOrange))
@@ -1616,6 +1652,222 @@ private fun AdminMatchRow(
             },
             dismissButton = {
                 TextButton(onClick = { confirmFlaggedVerify = null }) {
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(color = Zinc400))
+                }
+            }
+        )
+    }
+
+    verifySplitTarget?.let { (captainUid, teamLabel) ->
+        val team = match.joinedTeams[captainUid]
+        val captain = db.users.find { it.id == captainUid }
+        val roster = remember(captainUid, match.id, db.users) {
+            team?.players
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                .orEmpty()
+                .ifEmpty { listOf(captain?.ign?.ifBlank { teamLabel } ?: teamLabel) }
+        }
+        var budgetText by remember(captainUid, match.id) { mutableStateOf("60") }
+        var selectedMvp by remember(captainUid, match.id) {
+            mutableStateOf<String?>(if (roster.size > 1) roster.firstOrNull() else null)
+        }
+        var mvpSharePct by remember(captainUid, match.id) { mutableStateOf(40) }
+
+        val parsedBudget = (budgetText.toIntOrNull() ?: 0).coerceIn(0, 5000)
+        val plan = remember(parsedBudget, selectedMvp, mvpSharePct, captainUid, match.id, db.users, db.economy, db.ucPacks) {
+            SquadPrizeHelper.buildSquadSplit(
+                match = match,
+                captainUserId = captainUid,
+                allUsers = db.users,
+                economy = db.economy,
+                ucPacks = db.ucPacks,
+                totalCoins = parsedBudget,
+                mvpIgn = selectedMvp,
+                mvpSharePercent = mvpSharePct
+            )
+        }
+
+        AlertDialog(
+            onDismissRequest = { verifySplitTarget = null },
+            containerColor = Surface850,
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "Verify & Split Prize ($teamLabel)",
+                        style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                    )
+                    Text(
+                        "Total budget sab ${plan.members.size} players mein split hoga (no 4× loss)",
+                        style = MaterialTheme.typography.bodySmall.copy(color = Zinc400, fontSize = 11.sp)
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = budgetText,
+                        onValueChange = { budgetText = it.filter(Char::isDigit) },
+                        label = { Text("Total Squad Coin Budget") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = clutchTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(40, 60, 80, 100, 150).forEach { preset ->
+                            SmallActionButton(
+                                text = "$preset Coins",
+                                bg = if (parsedBudget == preset) BrandOrange else Surface950,
+                                fg = if (parsedBudget == preset) Color.White else Zinc300
+                            ) {
+                                budgetText = preset.toString()
+                            }
+                        }
+                    }
+
+                    if (roster.size > 1) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "PICK MVP (MOST KILLS • EXTRA PRIZE)",
+                                style = MaterialTheme.typography.labelSmall.copy(color = Amber300)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                roster.forEach { ign ->
+                                    val isSel = selectedMvp != null &&
+                                        AntiCheatHelper.normalizeIgn(selectedMvp!!) == AntiCheatHelper.normalizeIgn(ign)
+                                    SmallActionButton(
+                                        text = ign,
+                                        bg = if (isSel) BrandOrange else Surface950,
+                                        fg = if (isSel) Color.White else Zinc300
+                                    ) {
+                                        selectedMvp = ign
+                                    }
+                                }
+                                SmallActionButton(
+                                    text = "Equal",
+                                    bg = if (selectedMvp == null) Emerald600 else Surface950,
+                                    fg = if (selectedMvp == null) Color.White else Zinc300
+                                ) {
+                                    selectedMvp = null
+                                }
+                            }
+                        }
+
+                        if (selectedMvp != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "MVP Share:",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Zinc400)
+                                )
+                                listOf(35, 40, 50).forEach { pct ->
+                                    SmallActionButton(
+                                        text = "$pct%",
+                                        bg = if (mvpSharePct == pct) Amber400 else Surface950,
+                                        fg = if (mvpSharePct == pct) Surface950 else Zinc300
+                                    ) {
+                                        mvpSharePct = pct
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        color = Surface950,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Zinc800),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            plan.members.forEach { m ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = buildString {
+                                                append(m.ign)
+                                                if (m.isMvp) append(" • MVP")
+                                                else if (m.isCaptain) append(" • Cap")
+                                            },
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = if (m.isMvp) Amber300 else Color.White,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                        Text(
+                                            text = if (m.userId != null) "Clutch11 ID ✓ (+1 Win)" else "Not on app → Captain",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = if (m.userId != null) Emerald400 else Zinc400,
+                                                fontSize = 10.sp
+                                            )
+                                        )
+                                    }
+                                    Text(
+                                        text = "+${m.coins} Coins",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            color = if (m.isMvp) Amber300 else BrandOrange,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val profitColor = if (plan.isWithinProfitPool) Emerald400 else Amber300
+                    Surface(
+                        color = profitColor.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, profitColor.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (plan.isWithinProfitPool) {
+                                "✓ Profit Safe: Total ${plan.totalCoins} Coins (~₹${plan.approxInrCost.roundToInt()}) inside ₹${plan.safeUserPoolInr} Pool • Your ${100 - db.economy.giveawaySharePercent}% profit safe!"
+                            } else {
+                                "⚠ Profit Alert: ${plan.totalCoins} Coins (~₹${plan.approxInrCost.roundToInt()}) > ₹${plan.safeUserPoolInr} Pool. Kam coins dein taaki nuksan na ho!"
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(color = profitColor),
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        verifySplitTarget = null
+                        onVerifySplit(match.id, captainUid, parsedBudget, selectedMvp, mvpSharePct)
+                    }
+                ) {
+                    Text("PAY ALL & VERIFY", style = MaterialTheme.typography.labelLarge.copy(color = Emerald400))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { verifySplitTarget = null }) {
                     Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(color = Zinc400))
                 }
             }
@@ -1813,7 +2065,7 @@ private fun AdminMatchRow(
                                                     if (verifyWarnings.isNotEmpty()) {
                                                         confirmFlaggedVerify = Triple(uid, teamLabel, verifyWarnings)
                                                     } else {
-                                                        onVerifyWinner(match.id, uid, 50)
+                                                        verifySplitTarget = uid to teamLabel
                                                     }
                                                 }
                                             }

@@ -438,6 +438,7 @@ private fun Clutch11App(
                                     onUpdateMatch = viewModel::adminUpdateMatch,
                                     onDeleteMatch = viewModel::adminDeleteMatch,
                                     onVerifyWinner = viewModel::adminVerifyWinner,
+                                    onVerifyWinnerSplit = viewModel::adminVerifyWinnerWithSplit,
                                     onHandleReward = viewModel::adminHandleReward,
                                     onHandlePro = viewModel::adminHandlePro,
                                     onBanFromReport = viewModel::adminBanFromReport,
