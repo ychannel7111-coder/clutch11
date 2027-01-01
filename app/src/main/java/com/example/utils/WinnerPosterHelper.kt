@@ -31,7 +31,7 @@ object WinnerPosterHelper {
         val isPro: Boolean = false,
         val isElite: Boolean = false,
         val cityOrClan: String = "",
-        val downloadUrl: String = "https://ychannel7111-coder.github.io/clutch11/"
+        val downloadUrl: String = "https://ychannel7111-coder.github.io/clutchzone/"
     )
 
     fun shareWinnerPoster(context: Context, data: PosterData): Boolean {
@@ -328,7 +328,7 @@ object WinnerPosterHelper {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
-        c.drawText("${refPart}ychannel7111-coder.github.io/clutch11", w / 2f, 1234f, ctaSub)
+        c.drawText("${refPart}ychannel7111-coder.github.io/clutchzone", w / 2f, 1234f, ctaSub)
 
         return bmp
     }

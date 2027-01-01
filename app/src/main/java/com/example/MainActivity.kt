@@ -345,7 +345,7 @@ private fun Clutch11App(
                                     onShareMatch = { match ->
                                         val downloadUrl = state.db.economy.updateUrl.trim()
                                             .takeIf { com.example.utils.AppUpdateHelper.isValidHttpsUrl(it) }
-                                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                                            ?: "https://ychannel7111-coder.github.io/clutchzone/"
                                         shareText(
                                             "Join *${match.title}* (${match.mode} • ${match.map}) on CLUTCHZONE! Prize Pool: *${match.prizeUC} UC* — Entry FREE! Code: *${state.currentUser.referralCode}*\n\nDownload CLUTCHZONE:\n$downloadUrl"
                                         )
@@ -370,7 +370,7 @@ private fun Clutch11App(
                                             ?.ifBlank { state.currentUser.ign } ?: state.currentUser.ign
                                         val downloadUrl = state.db.economy.updateUrl.trim()
                                             .takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
-                                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                                            ?: "https://ychannel7111-coder.github.io/clutchzone/"
                                         val ok = com.example.utils.WinnerPosterHelper.shareWinnerPoster(
                                             context = context,
                                             data = com.example.utils.WinnerPosterHelper.PosterData(
@@ -432,7 +432,7 @@ private fun Clutch11App(
                                     onShareWinnerPoster = { matchTitle, modeAndMap, dateTime, teamName, squadRoster, rank, kills, prizeUC, isPro, isElite ->
                                         val downloadUrl = state.db.economy.updateUrl.trim()
                                             .takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
-                                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                                            ?: "https://ychannel7111-coder.github.io/clutchzone/"
                                         val ok = com.example.utils.WinnerPosterHelper.shareWinnerPoster(
                                             context = context,
                                             data = com.example.utils.WinnerPosterHelper.PosterData(
@@ -475,7 +475,7 @@ private fun Clutch11App(
                                     onLogout = viewModel::logout,
                                     onDeleteAccount = {
                                         viewModel.deleteAccount {
-                                            openBrowserUrl("https://ychannel7111-coder.github.io/clutch11/delete-account.html")
+                                            openBrowserUrl("https://ychannel7111-coder.github.io/clutchzone/delete-account.html")
                                         }
                                     },
                                     contentPadding = listPadding
@@ -562,7 +562,7 @@ private fun Clutch11App(
                     onShareAppInvite = {
                         val downloadUrl = state.db.economy.updateUrl.trim()
                             .takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
-                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                            ?: "https://ychannel7111-coder.github.io/clutchzone/"
                         shareText(
                             "Install *CLUTCHZONE* to play BGMI Squad/Duo Scrims with our team & win free UC! Use my referral code *${state.currentUser.referralCode}* after login.\n\nDownload APK:\n$downloadUrl"
                         )

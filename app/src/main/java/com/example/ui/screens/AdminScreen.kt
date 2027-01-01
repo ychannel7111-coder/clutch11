@@ -321,7 +321,7 @@ fun AdminScreen(
                 item {
                     val downloadWebsite = db.economy.updateUrl.trim()
                         .takeIf { it.startsWith("https://", ignoreCase = true) }
-                        ?: "https://ychannel7111-coder.github.io/clutch11/"
+                        ?: "https://ychannel7111-coder.github.io/clutchzone/"
                     Surface(
                         color = Surface850,
                         shape = RoundedCornerShape(16.dp),
@@ -694,7 +694,7 @@ fun AdminScreen(
                                 value = updateUrlInput,
                                 onValueChange = { updateUrlInput = it },
                                 label = { Text("Update Website or Play Store URL") },
-                                placeholder = { Text("https://ychannel7111-coder.github.io/clutch11/") },
+                                placeholder = { Text("https://ychannel7111-coder.github.io/clutchzone/") },
                                 singleLine = true,
                                 colors = clutchTextFieldColors(),
                                 shape = RoundedCornerShape(12.dp),
@@ -2396,7 +2396,7 @@ private fun AdminMatchRow(
                         val slotsLeft = (match.maxSlots - match.filledSlots).coerceAtLeast(0)
                         val downloadUrl = db.economy.updateUrl.trim()
                             .takeIf { it.startsWith("https://", ignoreCase = true) }
-                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                            ?: "https://ychannel7111-coder.github.io/clutchzone/"
                         onShareText(
                             "🔥 *${match.title}* (${match.mode} • ${match.map})\n🏆 Prize Pool: *${match.prizeUC} UC*\n⏰ Time: *${match.dateTime}*\n🎯 Slots Left: *$slotsLeft*\n\n📲 Install *CLUTCHZONE* & join FREE:\n$downloadUrl"
                         )

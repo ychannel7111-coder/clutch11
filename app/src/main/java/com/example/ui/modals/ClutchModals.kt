@@ -728,7 +728,7 @@ fun ReferModal(
     var friendCode by remember { mutableStateOf("") }
     val cleanDownloadUrl = appDownloadUrl.trim()
         .takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
-        ?: "https://ychannel7111-coder.github.io/clutch11/"
+        ?: "https://ychannel7111-coder.github.io/clutchzone/"
 
     Dialog(onDismissRequest = onClose) {
         Surface(
