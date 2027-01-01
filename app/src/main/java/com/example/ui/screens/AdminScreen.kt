@@ -1120,19 +1120,19 @@ fun AdminScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "UC TOP-UP SHORTCUTS",
+                                text = "UC TOP-UP SHORTCUT (INDIA OFFICIAL)",
                                 style = MaterialTheme.typography.labelLarge.copy(color = BrandOrange)
                             )
                             Text(
-                                text = "Tap 'Accept & Midasbuy' on any UC request below to auto-copy Player ID, accept the request, and open Midasbuy directly.",
+                                text = "Tap 'Accept & Send UC' on any request below to auto-copy Player ID, accept the request, and open UniPin BGMI (official India UC store).",
                                 style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SmallActionButton("Open Midasbuy", BrandOrange, Color.White) {
-                                    onOpenUrl("https://www.midasbuy.com/midasbuy/in/buy/pubgmob")
-                                }
-                                SmallActionButton("Open UniPin BGMI", Surface800, Color.White) {
+                                SmallActionButton("Open UniPin BGMI", BrandOrange, Color.White) {
                                     onOpenUrl("https://www.unipin.com/in/bgmi")
+                                }
+                                SmallActionButton("BGMI Official", Surface800, Color.White) {
+                                    onOpenUrl("https://www.battlegroundsmobileindia.com")
                                 }
                             }
                         }
@@ -1224,10 +1224,10 @@ fun AdminScreen(
                             }
                             if (req.status == "PENDING") {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    SmallActionButton("Accept & Midasbuy", BrandOrange, Color.White) {
+                                    SmallActionButton("Accept & Send UC", BrandOrange, Color.White) {
                                         onCopy(req.playerId, "BGMI Player ID")
                                         onHandleReward(req.id, "APPROVE")
-                                        onOpenUrl("https://www.midasbuy.com/midasbuy/in/buy/pubgmob")
+                                        onOpenUrl("https://www.unipin.com/in/bgmi")
                                     }
                                     SmallActionButton("Sent", Emerald600, Color.White) {
                                         onHandleReward(req.id, "APPROVE")
