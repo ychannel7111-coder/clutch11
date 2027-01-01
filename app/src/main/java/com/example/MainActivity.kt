@@ -53,6 +53,7 @@ import com.example.ui.components.ClutchTopHeader
 import com.example.ui.components.ToastOverlay
 import com.example.ui.modals.AdRewardModal
 import com.example.ui.modals.AppGuideModal
+import com.example.ui.modals.BgmiProfileSetupOverlay
 import com.example.ui.modals.JoinSquadModal
 import com.example.ui.modals.LiveCastModal
 import com.example.ui.modals.NotificationsModal
@@ -464,6 +465,16 @@ private fun Clutch11App(
                         activeTab = state.activeTab,
                         joinedMatchesCount = state.joinedMatches.size,
                         onSelectTab = viewModel::setActiveTab
+                    )
+                }
+
+                if (state.needsBgmiSetup) {
+                    BackHandler(enabled = true) { }
+                    BgmiProfileSetupOverlay(
+                        currentUser = state.currentUser,
+                        saving = state.profileSaving,
+                        onSave = viewModel::saveInitialBgmiProfile,
+                        onLogout = viewModel::logout
                     )
                 }
 

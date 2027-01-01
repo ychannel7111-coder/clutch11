@@ -80,7 +80,8 @@ data class ClutchUiState(
     val playProActive: Boolean = false,
     val proReceiptScanning: Boolean = false,
     val proReceiptResult: PaymentReceiptResult? = null,
-    val proSubmitting: Boolean = false
+    val proSubmitting: Boolean = false,
+    val profileSaving: Boolean = false
 ) {
     val currentUser: UserProfile
         get() {
@@ -89,6 +90,18 @@ data class ClutchUiState(
                 ign = "PLAYER"
             )
             return if (playProActive && !base.isPro) base.copy(isPro = true) else base
+        }
+
+    val needsBgmiSetup: Boolean
+        get() {
+            val loadedProfile = db.users.find { it.id == db.currentUserId } ?: return false
+            if (isConnecting || loadedProfile.role == "admin" || loadedProfile.isBanned) return false
+            val validPid = Regex("^\\d{8,12}$").matches(loadedProfile.playerId.trim())
+            val trimmedIgn = loadedProfile.ign.trim()
+            val autoIgn = trimmedIgn.isBlank() ||
+                trimmedIgn.equals("PLAYER", ignoreCase = true) ||
+                Regex("^PLAYER_[0-9A-F]{4}$", RegexOption.IGNORE_CASE).matches(trimmedIgn)
+            return !validPid || autoIgn
         }
 
     val isSelfBanned: Boolean
@@ -1083,25 +1096,54 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun saveInitialBgmiProfile(newIgn: String, newPlayerId: String) {
+        updateProfile(newIgn, newPlayerId) {}
+    }
+
     fun updateProfile(newIgn: String, newPlayerId: String, onDone: () -> Unit) {
+        val cleanIgn = newIgn.trim().uppercase(Locale.US)
         val cleanId = newPlayerId.trim()
-        if (newIgn.isBlank() || !Regex("^\\d{8,12}$").matches(cleanId)) {
-            showToast("Enter valid IGN & 8–12 digit ID.", ToastType.ERROR)
+        val isAutoIgn = cleanIgn.length < 2 ||
+            cleanIgn.equals("PLAYER", ignoreCase = true) ||
+            Regex("^PLAYER_[0-9A-F]{4}$", RegexOption.IGNORE_CASE).matches(cleanIgn)
+        if (isAutoIgn) {
+            showToast("Enter your real BGMI IGN (min 2 chars).", ToastType.ERROR)
             return
         }
-        val s = _uiState.value.session ?: return
+        if (!Regex("^\\d{8,12}$").matches(cleanId)) {
+            showToast("Enter valid 8–12 digit BGMI Player ID.", ToastType.ERROR)
+            return
+        }
+        val state = _uiState.value
+        val s = state.session ?: return
+        if (state.db.bannedPlayerIds.contains(cleanId)) {
+            showToast("This BGMI Player ID is banned for Fair Play violations.", ToastType.ERROR)
+            return
+        }
+        val duplicateOwner = state.db.users.any {
+            it.id != state.currentUser.id && it.playerId.trim() == cleanId
+        }
+        if (duplicateOwner) {
+            showToast("This BGMI Player ID is already linked to another account.", ToastType.ERROR)
+            return
+        }
         viewModelScope.launch {
-            val params = JSONObject()
-                .put("p_ign", newIgn.trim())
-                .put("p_player_id", cleanId)
-            val res = repo.callRpc(s.accessToken, "update_own_profile", params)
-            if (!res.ok) {
-                showToast(res.message.ifBlank { "Update failed." }, ToastType.ERROR)
-                return@launch
+            _uiState.update { it.copy(profileSaving = true) }
+            try {
+                val params = JSONObject()
+                    .put("p_ign", cleanIgn)
+                    .put("p_player_id", cleanId)
+                val res = repo.callRpc(s.accessToken, "update_own_profile", params)
+                if (!res.ok) {
+                    showToast(res.message.ifBlank { "Update failed." }, ToastType.ERROR)
+                    return@launch
+                }
+                refreshCloudData(s)
+                showToast("BGMI Profile saved!")
+                onDone()
+            } finally {
+                _uiState.update { it.copy(profileSaving = false) }
             }
-            refreshCloudData(s)
-            showToast("BGMI Profile updated!")
-            onDone()
         }
     }
 
