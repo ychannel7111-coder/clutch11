@@ -115,7 +115,7 @@ fun formatNumber(value: Int): String = NumberFormat.getNumberInstance(Locale.US)
 @Composable
 fun ClutchLogo(modifier: Modifier = Modifier.size(30.dp)) {
     Image(
-        painter = painterResource(id = R.drawable.ic_clutch11_logo),
+        painter = painterResource(id = R.drawable.ic_clutchzone_logo),
         contentDescription = "ClutchZone Logo",
         contentScale = ContentScale.Crop,
         modifier = modifier.clip(RoundedCornerShape(8.dp))
@@ -201,22 +201,23 @@ fun ClutchTopHeader(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Brand logo
+                // Brand logo (weighted so right-side actions never get pushed off-screen)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .minimumInteractiveComponentSize()
                         .clickable(onClick = onLogoClick)
-                        .padding(end = 4.dp)
+                        .padding(end = 2.dp)
                         .testTag("header_logo_button")
                 ) {
-                    ClutchLogo(modifier = Modifier.size(30.dp))
-                    Spacer(Modifier.width(8.dp))
+                    ClutchLogo(modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(6.dp))
                     Column {
                         Text(
                             text = buildAnnotatedString {
@@ -224,28 +225,31 @@ fun ClutchTopHeader(
                                 withStyle(SpanStyle(color = BrandOrange)) { append("ZONE") }
                             },
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 18.sp,
-                                letterSpacing = 1.2.sp,
-                                lineHeight = 18.sp
+                                fontSize = 15.sp,
+                                letterSpacing = 0.2.sp,
+                                lineHeight = 16.sp
                             ),
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "BGMI ESPORTS",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.5.sp,
-                                letterSpacing = 1.4.sp,
+                                fontSize = 7.5.sp,
+                                letterSpacing = 0.9.sp,
+                                lineHeight = 9.sp,
                                 color = Zinc400
                             ),
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
 
-                // Right actions
+                // Right actions (natural width, never squished)
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Notifications button (48dp touch target)
                     Box(contentAlignment = Alignment.Center) {
@@ -255,7 +259,7 @@ fun ClutchTopHeader(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .background(Surface800, RoundedCornerShape(10.dp))
                                     .border(1.dp, Zinc700.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
@@ -285,7 +289,7 @@ fun ClutchTopHeader(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(34.dp)
                                         .background(
                                             if (activeTab == AppTab.ADMIN) BrandOrange else Surface800,
                                             RoundedCornerShape(10.dp)
@@ -327,18 +331,19 @@ fun ClutchTopHeader(
                             .testTag("header_coins_pill")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            CoinIcon(modifier = Modifier.size(16.dp))
+                            CoinIcon(modifier = Modifier.size(15.dp))
                             Text(
                                 text = formatNumber(currentUser.coins),
                                 style = MaterialTheme.typography.titleSmall.copy(
                                     color = Color.White,
-                                    fontSize = 13.sp
+                                    fontSize = 12.5.sp
                                 ),
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -394,7 +399,9 @@ fun ClutchTopHeader(
                                     fontSize = 6.2.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.4.sp,
-                                    lineHeight = 7.sp
+                                    lineHeight = 7.sp,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }

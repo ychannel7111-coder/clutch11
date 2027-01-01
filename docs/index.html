@@ -3,8 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClutchZone — Download Android App (v3.14)</title>
+  <title>ClutchZone — Download Android App (v3.15)</title>
   <meta name="description" content="Fast direct download for ClutchZone Android APK. Join daily BGMI community scrims using free virtual coins." />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="clutchzone-logo.png" />
+  <meta property="og:title" content="ClutchZone — BGMI Esports Scrims (v3.15)" />
+  <meta property="og:description" content="Play daily BGMI community scrims using free virtual coins, earn leaderboard ranks, and win UC giveaways." />
+  <meta property="og:image" content="https://ychannel7111-coder.github.io/clutch11/clutchzone-logo.png" />
   <meta name="theme-color" content="#0b0e12" />
   <style>
     :root {
@@ -380,11 +385,8 @@
   <div class="container">
     <nav>
       <a class="brand" href="./">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.4 12 22.8C16.6 21.4 20 16.8 20 11.5V5.5L12 2Z" fill="#ff5b22" fill-opacity="0.2" stroke="#ff5b22" stroke-width="1.8"/>
-          <path d="M9.5 15L12 7L14.5 15M10.3 12.8H13.7" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        CLUTCH<span>11</span>
+        <img src="clutchzone-logo.png" alt="ClutchZone Logo" width="28" height="28" style="border-radius: 7px; display: block;" />
+        CLUTCH<span>ZONE</span>
       </a>
       <div class="nav-links">
         <a href="#install">Install Guide</a>
@@ -394,11 +396,8 @@
     </nav>
 
     <section class="hero">
-      <div class="logo-wrap" aria-hidden="true">
-        <svg width="42" height="42" viewBox="0 0 24 24" fill="none">
-          <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.4 12 22.8C16.6 21.4 20 16.8 20 11.5V5.5L12 2Z" fill="#ff5b22" fill-opacity="0.22" stroke="#ff5b22" stroke-width="1.8"/>
-          <path d="M9.2 15.5L12 6.8L14.8 15.5M10.1 13H13.9" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+      <div class="logo-wrap" style="overflow: hidden; padding: 0;">
+        <img src="clutchzone-logo.png" alt="ClutchZone" width="78" height="78" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
       </div>
 
       <div id="statusBadge" class="badge">Direct Fast APK &bull; Zero Deposit</div>
@@ -417,7 +416,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 3V15M12 15L7 10M12 15L17 10M4 19H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span id="downloadBtnText">Download ClutchZone APK (v3.14)</span>
+          <span id="downloadBtnText">Download ClutchZone APK (v3.15)</span>
         </a>
 
         <a
@@ -434,7 +433,7 @@
         </button>
 
         <div class="meta-pills">
-          <span class="pill">Version 3.13</span>
+          <span class="pill">Version 3.15</span>
           <span id="sizePill" class="pill">Fast Direct APK</span>
           <span class="pill">Android 7.0+</span>
         </div>
@@ -534,7 +533,7 @@
         }
       });
 
-      let downloadedSizeLabel = "Download ClutchZone APK (v3.14)";
+      let downloadedSizeLabel = "Download ClutchZone APK (v3.15)";
       btn.addEventListener("click", function () {
         btnText.textContent = "Starting Download... Please wait";
         setTimeout(() => {

@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_clutch11_logo"
+        android:drawable="@drawable/clutchzone_logo_1798828516242"
         android:gravity="center" />
 </layer-list>
