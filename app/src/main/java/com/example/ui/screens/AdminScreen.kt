@@ -117,6 +117,7 @@ fun AdminScreen(
     onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit = { _, _, _, _, _, _ -> },
     onCopy: (text: String, label: String) -> Unit = { _, _ -> },
     onOpenUrl: (url: String) -> Unit = {},
+    onShareText: (text: String) -> Unit = {},
     contentPadding: PaddingValues
 ) {
     BackHandler(onBack = onBack)
@@ -169,6 +170,10 @@ fun AdminScreen(
             }
         }
 
+        val pendingPayCount = db.proRequests.count { it.status == "PENDING" } +
+            db.rewardRequests.count { it.status == "PENDING" }
+        val pendingBanCount = db.hackerReports.count { it.status == "PENDING" }
+
         // 5-Tab Bar
         item {
             Surface(
@@ -184,11 +189,12 @@ fun AdminScreen(
                     listOf(
                         "profit" to "Profit",
                         "matches" to "Match",
-                        "rewards" to "Pay",
-                        "hackers" to "Ban",
+                        "rewards" to if (pendingPayCount > 0) "Pay ($pendingPayCount)" else "Pay",
+                        "hackers" to if (pendingBanCount > 0) "Ban ($pendingBanCount)" else "Ban",
                         "users" to "Users"
                     ).forEach { (id, label) ->
                         val selected = adminTab == id
+                        val hasAlert = (id == "rewards" && pendingPayCount > 0) || (id == "hackers" && pendingBanCount > 0)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -203,7 +209,11 @@ fun AdminScreen(
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelLarge.copy(
-                                    color = if (selected) Color.White else Zinc400,
+                                    color = when {
+                                        selected -> Color.White
+                                        hasAlert -> Amber300
+                                        else -> Zinc400
+                                    },
                                     fontSize = 11.sp
                                 ),
                                 maxLines = 1
@@ -299,6 +309,65 @@ fun AdminScreen(
                                 text = "Safe Giveaway Limit: ~$safeMaxCoins Coins total (₹$pool) • Your Profit: ₹${(gross - pool).coerceAtLeast(0)} (${100 - db.economy.giveawaySharePercent}%)",
                                 style = MaterialTheme.typography.labelSmall.copy(color = Amber300)
                             )
+                        }
+                    }
+                }
+
+                item {
+                    val downloadWebsite = db.economy.updateUrl.trim()
+                        .takeIf { it.startsWith("https://", ignoreCase = true) }
+                        ?: "https://ychannel7111-coder.github.io/clutch11/"
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, BrandOrange.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "GROWTH & APP DOWNLOAD KIT",
+                                style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange)
+                            )
+                            Text(
+                                text = "Players: ${db.users.size} • PRO: $proMembersCount • Matches: ${db.matches.size} • Pending Pay: $pendingPayCount",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        onShareText(
+                                            "🔥 *CLUTCH11 BGMI Scrims App* download karo aur roz FREE entry se UC jeeto!\n\n✅ Daily Classic & TDM Scrims\n✅ Live Countdown + Room ID Alerts\n✅ Winners List + Fast UC Payout\n\n📲 Direct APK Download:\n$downloadWebsite"
+                                        )
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Emerald600,
+                                        contentColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("Share App Link", style = MaterialTheme.typography.labelMedium)
+                                }
+                                Button(
+                                    onClick = { onCopy(downloadWebsite, "Download Website") },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Surface950,
+                                        contentColor = Amber300
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Text("Copy Link", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                         }
                     }
                 }
@@ -1166,7 +1235,8 @@ fun AdminScreen(
                         adminAiCheckingKey = adminAiCheckingKey,
                         adminAiResults = adminAiResults,
                         onAiCheckProof = onAiCheckProof,
-                        onCopy = onCopy
+                        onCopy = onCopy,
+                        onShareText = onShareText
                     )
                 }
             }
@@ -1545,7 +1615,8 @@ private fun AdminMatchRow(
     adminAiCheckingKey: String?,
     adminAiResults: Map<String, AiVerificationResult>,
     onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit,
-    onCopy: (text: String, label: String) -> Unit
+    onCopy: (text: String, label: String) -> Unit,
+    onShareText: (text: String) -> Unit
 ) {
     var status by remember(match.status) { mutableStateOf(match.status) }
     var roomId by remember(match.roomId) { mutableStateOf(match.roomId) }
@@ -2201,24 +2272,41 @@ private fun AdminMatchRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (match.joinedUserIds.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())
+                ) {
                     SmallActionButton(
-                        text = "Copy Roster (${match.joinedUserIds.size})",
-                        bg = Surface800,
-                        fg = Zinc300
+                        text = "Promote",
+                        bg = Emerald600.copy(alpha = 0.25f),
+                        fg = Emerald400
                     ) {
-                        val rosterSummary = match.joinedUserIds.mapIndexed { idx, uid ->
-                            val u = db.users.find { it.id == uid }
-                            val team = match.joinedTeams[uid]
-                            val label = team?.teamName?.ifBlank { u?.ign } ?: (u?.ign ?: "Player")
-                            val players = team?.players?.filter { it.isNotBlank() }?.joinToString(", ")
-                                ?: u?.ign.orEmpty()
-                            "Slot #${idx + 1} ($label): $players"
-                        }.joinToString("\n")
-                        onCopy(rosterSummary, "Lobby Roster")
+                        val slotsLeft = (match.maxSlots - match.filledSlots).coerceAtLeast(0)
+                        val downloadUrl = db.economy.updateUrl.trim()
+                            .takeIf { it.startsWith("https://", ignoreCase = true) }
+                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                        onShareText(
+                            "🔥 *${match.title}* (${match.mode} • ${match.map})\n🏆 Prize Pool: *${match.prizeUC} UC*\n⏰ Time: *${match.dateTime}*\n🎯 Slots Left: *$slotsLeft*\n\n📲 Install *CLUTCH11* & join FREE:\n$downloadUrl"
+                        )
                     }
-                } else {
-                    Box(modifier = Modifier.size(1.dp))
+                    if (match.joinedUserIds.isNotEmpty()) {
+                        SmallActionButton(
+                            text = "Copy Roster (${match.joinedUserIds.size})",
+                            bg = Surface800,
+                            fg = Zinc300
+                        ) {
+                            val rosterSummary = match.joinedUserIds.mapIndexed { idx, uid ->
+                                val u = db.users.find { it.id == uid }
+                                val team = match.joinedTeams[uid]
+                                val label = team?.teamName?.ifBlank { u?.ign } ?: (u?.ign ?: "Player")
+                                val players = team?.players?.filter { it.isNotBlank() }?.joinToString(", ")
+                                    ?: u?.ign.orEmpty()
+                                "Slot #${idx + 1} ($label): $players"
+                            }.joinToString("\n")
+                            onCopy(rosterSummary, "Lobby Roster")
+                        }
+                    }
                 }
                 Button(
                     onClick = { onUpdate(match.id, status, roomId, roomPass) },

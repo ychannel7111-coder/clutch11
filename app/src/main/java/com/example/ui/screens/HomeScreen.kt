@@ -368,6 +368,68 @@ fun HomeScreen(
             }
         }
 
+        if (!currentUser.isPro) {
+            item {
+                Surface(
+                    color = Surface850,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Purple500.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenPro)
+                        .testTag("home_pro_banner_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .background(Brush.horizontalGradient(listOf(Purple500.copy(alpha = 0.16f), Surface850)))
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(Purple500.copy(alpha = 0.22f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WorkspacePremium,
+                                contentDescription = "Upgrade to PRO",
+                                tint = Purple300,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "UPGRADE TO CLUTCH11 PRO",
+                                style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                            )
+                            Text(
+                                text = "No Ads • 20 Pro Sensi + 4F/5F Claw • VIP Crown",
+                                style = MaterialTheme.typography.bodySmall.copy(color = Zinc300),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            color = Purple500,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "₹${economy.proPriceINR}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Upcoming Matches Header + Mode Filter Pills
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -449,6 +511,10 @@ fun HomeScreen(
                 MatchCard(
                     match = match,
                     isJoined = match.joinedUserIds.contains(currentUser.id),
+                    needsCoinsForEntry = !match.joinedUserIds.contains(currentUser.id) &&
+                        match.entryCost > 0 &&
+                        currentUser.coins < match.entryCost,
+                    onWatchAdToEarn = onWatchAd,
                     onOpenPrizeBreakup = { onOpenPrizeBreakup(match) },
                     onWatchLive = { onWatchLive(match) },
                     onShareMatch = { onShareMatch(match) },
@@ -668,6 +734,8 @@ private fun QuickEarnCard(
 private fun MatchCard(
     match: MatchItem,
     isJoined: Boolean,
+    needsCoinsForEntry: Boolean,
+    onWatchAdToEarn: () -> Unit,
     onOpenPrizeBreakup: () -> Unit,
     onWatchLive: () -> Unit,
     onShareMatch: () -> Unit,
@@ -975,14 +1043,17 @@ private fun MatchCard(
                     }
 
                     Button(
-                        onClick = onToggleJoin,
-                        colors = if (isJoined) {
-                            ButtonDefaults.buttonColors(
+                        onClick = if (needsCoinsForEntry) onWatchAdToEarn else onToggleJoin,
+                        colors = when {
+                            isJoined -> ButtonDefaults.buttonColors(
                                 containerColor = Emerald500.copy(alpha = 0.16f),
                                 contentColor = Emerald400
                             )
-                        } else {
-                            primaryBrandButtonColors()
+                            needsCoinsForEntry -> ButtonDefaults.buttonColors(
+                                containerColor = Amber400,
+                                contentColor = Surface950
+                            )
+                            else -> primaryBrandButtonColors()
                         },
                         border = if (isJoined) BorderStroke(1.dp, Emerald500.copy(alpha = 0.55f)) else null,
                         shape = RoundedCornerShape(10.dp),
@@ -991,16 +1062,22 @@ private fun MatchCard(
                             .height(48.dp)
                             .testTag("match_join_${match.id}")
                     ) {
-                        if (isJoined) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("JOINED", style = MaterialTheme.typography.labelLarge)
-                        } else {
-                            Text("JOIN", style = MaterialTheme.typography.labelLarge)
+                        when {
+                            isJoined -> {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("JOINED", style = MaterialTheme.typography.labelLarge)
+                            }
+                            needsCoinsForEntry -> {
+                                Text("+25 AD", style = MaterialTheme.typography.labelLarge)
+                            }
+                            else -> {
+                                Text("JOIN", style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
                 }

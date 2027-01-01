@@ -177,6 +177,25 @@
       cursor: pointer;
     }
     .btn-secondary:hover { border-color: var(--orange); color: #fff; }
+    .btn-whatsapp {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      max-width: 360px;
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: var(--green);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-whatsapp:hover { background: rgba(52, 211, 153, 0.22); }
 
     .meta-pills {
       display: flex;
@@ -398,7 +417,16 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 3V15M12 15L7 10M12 15L17 10M4 19H20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span id="downloadBtnText">Download Clutch11 APK (v3.8)</span>
+          <span id="downloadBtnText">Download Clutch11 APK (v3.9)</span>
+        </a>
+
+        <a
+          class="btn-whatsapp"
+          href="https://wa.me/?text=🔥%20Join%20CLUTCH11%20BGMI%20Scrims%20App!%20Play%20FREE%20Classic%20%26%20TDM%20matches%20and%20win%20UC.%20Download%20APK%20here:%20https://ychannel7111-coder.github.io/clutch11/"
+          target="_blank"
+          rel="noopener"
+        >
+          Share on WhatsApp with Squad
         </a>
 
         <button id="copyLinkBtn" class="btn-secondary" type="button">
@@ -406,7 +434,7 @@
         </button>
 
         <div class="meta-pills">
-          <span class="pill">Version 3.8</span>
+          <span class="pill">Version 3.9</span>
           <span id="sizePill" class="pill">Fast Direct APK</span>
           <span class="pill">Android 7.0+</span>
         </div>
@@ -506,7 +534,7 @@
         }
       });
 
-      let downloadedSizeLabel = "Download Clutch11 APK (v3.8)";
+      let downloadedSizeLabel = "Download Clutch11 APK (v3.9)";
       btn.addEventListener("click", function () {
         btnText.textContent = "Starting Download... Please wait";
         setTimeout(() => {

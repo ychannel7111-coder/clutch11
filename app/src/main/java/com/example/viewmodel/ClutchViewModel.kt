@@ -207,6 +207,9 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                     if (m.status.equals("LIVE", ignoreCase = true) && m.joinedUserIds.contains(db.currentUserId)) {
                         seenAlertIds.add("live_${m.id}")
                     }
+                    if (m.roomId.isNotBlank() && m.joinedUserIds.contains(db.currentUserId)) {
+                        seenAlertIds.add("room_ready_${m.id}_${m.roomId}")
+                    }
                 }
                 sessionStore.saveSeenAlertIds(seenAlertIds)
                 alertsSeeded = true
@@ -226,6 +229,19 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                                 title = "New BGMI Match: ${match.title}",
                                 message = "${match.mode} • ${match.map} • ${match.prizeUC} UC Prize • ${match.dateTime}$extraTime",
                                 targetStartMillis = startMs
+                            )
+                        }
+                    }
+                    if (match.roomId.isNotBlank() && match.joinedUserIds.contains(db.currentUserId)) {
+                        val roomKey = "room_ready_${match.id}_${match.roomId}"
+                        if (seenAlertIds.add(roomKey)) {
+                            changed = true
+                            val passNote = if (match.roomPass.isNotBlank()) " • Pass: ${match.roomPass}" else ""
+                            MatchNotificationHelper.showAlert(
+                                appCtx,
+                                roomKey.hashCode(),
+                                "🔑 Room ID Ready: ${match.title}",
+                                "Room ID: ${match.roomId}$passNote • Open Clutch11 & join BGMI lobby now!"
                             )
                         }
                     }

@@ -120,10 +120,10 @@ jobs:
         run: |
           if gh release view latest >/dev/null 2>&1; then
             gh release upload latest app/build/outputs/apk/debug/Clutch11.apk --clobber
-            gh release edit latest --title "Clutch11 v3.8 (Latest APK)" --notes "Official direct Android APK build for Clutch11."
+            gh release edit latest --title "Clutch11 v3.9 (Latest APK)" --notes "Official direct Android APK build for Clutch11."
           else
             gh release create latest app/build/outputs/apk/debug/Clutch11.apk \
-              --title "Clutch11 v3.8 (Latest APK)" \
+              --title "Clutch11 v3.9 (Latest APK)" \
               --notes "Official direct Android APK build for Clutch11." \
               --target "$GITHUB_SHA"
           fi

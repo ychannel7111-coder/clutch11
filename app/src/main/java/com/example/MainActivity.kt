@@ -453,6 +453,7 @@ private fun Clutch11App(
                                     onAiCheckProof = viewModel::adminRunScreenshotAiCheck,
                                     onCopy = ::copyToClipboard,
                                     onOpenUrl = ::openBrowserUrl,
+                                    onShareText = ::shareText,
                                     contentPadding = listPadding
                                 )
                             }
