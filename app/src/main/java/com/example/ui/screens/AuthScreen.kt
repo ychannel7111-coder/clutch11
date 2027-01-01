@@ -224,24 +224,18 @@ fun ConnectingScreen() {
                     modifier = Modifier.scale(crestScale)
                 ) {
                     Surface(
-                        color = Surface900.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(28.dp),
-                        border = BorderStroke(1.5.dp, BrandOrange.copy(alpha = glowAlpha)),
-                        shadowElevation = 20.dp,
-                        modifier = Modifier.size(112.dp)
+                        color = Surface950,
+                        shape = RoundedCornerShape(30.dp),
+                        border = BorderStroke(2.dp, BrandOrange.copy(alpha = glowAlpha)),
+                        shadowElevation = 24.dp,
+                        modifier = Modifier.size(136.dp)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(BrandOrangeDim, Color.Transparent)
-                                    )
-                                )
-                        ) {
-                            ClutchLogo(modifier = Modifier.size(84.dp))
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_clutchzone_logo),
+                            contentDescription = "ClutchZone Tactical Helmet Logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
 
@@ -414,7 +408,20 @@ fun CloudAuthScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    ClutchLogo(modifier = Modifier.size(54.dp))
+                    Surface(
+                        color = Surface950,
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.5.dp, BrandOrange.copy(alpha = 0.55f)),
+                        shadowElevation = 14.dp,
+                        modifier = Modifier.size(78.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_clutchzone_logo),
+                            contentDescription = "ClutchZone Tactical Helmet Logo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                     Text(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = Color.White)) { append("CLUTCH") }
