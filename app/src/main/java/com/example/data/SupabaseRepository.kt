@@ -477,7 +477,8 @@ class SupabaseRepository {
                 autoMatchTdm = ecoJson?.optBoolean("autoMatchTdm", false) ?: false,
                 autoMatchPrizeUC = ecoJson?.optInt("autoMatchPrizeUC", 60) ?: 60,
                 autoMatchLastDate = ecoJson?.optString("autoMatchLastDate", "") ?: "",
-                antiCollusionStrict = ecoJson?.optBoolean("antiCollusionStrict", true) ?: true
+                antiCollusionStrict = ecoJson?.optBoolean("antiCollusionStrict", true) ?: true,
+                requireRegisteredSquadmates = ecoJson?.optBoolean("requireRegisteredSquadmates", true) ?: true
             )
 
             val ucPacks = buildList {

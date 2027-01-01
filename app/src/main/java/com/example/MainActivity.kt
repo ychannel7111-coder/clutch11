@@ -493,6 +493,16 @@ private fun Clutch11App(
                 JoinSquadModal(
                     match = match,
                     currentUser = state.currentUser,
+                    allUsers = state.db.users,
+                    requireRegisteredSquadmates = state.db.economy.requireRegisteredSquadmates,
+                    onShareAppInvite = {
+                        val downloadUrl = state.db.economy.updateUrl.trim()
+                            .takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
+                            ?: "https://ychannel7111-coder.github.io/clutch11/"
+                        shareText(
+                            "Install *CLUTCH11* to play BGMI Squad/Duo Scrims with our team & win free UC! Use my referral code *${state.currentUser.referralCode}* after login.\n\nDownload APK:\n$downloadUrl"
+                        )
+                    },
                     onClose = { viewModel.openJoinModal(null) },
                     onConfirm = { teamName, players ->
                         viewModel.confirmJoinWithTeam(match, teamName, players)

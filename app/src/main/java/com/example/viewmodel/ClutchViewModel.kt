@@ -951,6 +951,39 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             showToast("Duplicate IGNs in the same squad are not allowed.", ToastType.ERROR)
             return
         }
+        if (state.db.economy.requireRegisteredSquadmates && state.currentUser.role != "admin") {
+            val requiredPlayers = when (match.mode) {
+                "DUO" -> 2
+                "SQUAD" -> 4
+                else -> 1
+            }
+            if ((match.mode == "DUO" || match.mode == "SQUAD") && normalizedPlayers.size < requiredPlayers) {
+                showToast(
+                    "All $requiredPlayers ${match.mode} players must be filled! Every friend needs Clutch11 installed.",
+                    ToastType.ERROR
+                )
+                return
+            }
+            for (ignCandidate in normalizedPlayers) {
+                val member = state.db.users.find {
+                    AntiCheatHelper.normalizeIgn(it.ign) == ignCandidate
+                }
+                if (member == null) {
+                    showToast(
+                        "'$ignCandidate' is not on Clutch11 yet! Share the app link so all squadmates register first.",
+                        ToastType.ERROR
+                    )
+                    return
+                }
+                if (!Regex("^\\d{8,12}$").matches(member.playerId.trim())) {
+                    showToast(
+                        "'$ignCandidate' must save their BGMI Player ID in Clutch11 before joining.",
+                        ToastType.ERROR
+                    )
+                    return
+                }
+            }
+        }
         val bannedIgn = normalizedPlayers.firstOrNull { candidate ->
             state.db.users.any { it.isBanned && AntiCheatHelper.normalizeIgn(it.ign) == candidate }
         }
@@ -1587,6 +1620,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             .put("autoMatchPrizeUC", updated.autoMatchPrizeUC)
             .put("autoMatchLastDate", updated.autoMatchLastDate)
             .put("antiCollusionStrict", updated.antiCollusionStrict)
+            .put("requireRegisteredSquadmates", updated.requireRegisteredSquadmates)
     }
 
     companion object {

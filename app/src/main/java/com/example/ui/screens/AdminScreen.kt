@@ -714,6 +714,47 @@ fun AdminScreen(
                         }
                     }
                 }
+
+                item {
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "SQUAD APP-DOWNLOAD LOCK",
+                                    style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
+                                )
+                                Text(
+                                    text = "Requires all DUO (2) & SQUAD (4) teammates to install Clutch11 and save their BGMI ID before the team can join.",
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
+                                )
+                            }
+                            Switch(
+                                checked = db.economy.requireRegisteredSquadmates,
+                                onCheckedChange = { enabled ->
+                                    onUpdateEconomy(db.economy.copy(requireRegisteredSquadmates = enabled))
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = Emerald600
+                                )
+                            )
+                        }
+                    }
+                }
             }
 
             "matches" -> {

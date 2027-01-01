@@ -113,10 +113,16 @@ import com.example.utils.PlayBillingState
 fun JoinSquadModal(
     match: MatchItem,
     currentUser: UserProfile,
+    allUsers: List<UserProfile> = emptyList(),
+    requireRegisteredSquadmates: Boolean = true,
+    onShareAppInvite: () -> Unit = {},
     onClose: () -> Unit,
     onConfirm: (teamName: String, players: List<String>) -> Unit
 ) {
     val playerCount = if (match.mode == "DUO") 2 else 4
+    val strictFullSquad = requireRegisteredSquadmates &&
+        currentUser.role != "admin" &&
+        (match.mode == "DUO" || match.mode == "SQUAD")
     var teamName by remember { mutableStateOf("TEAM ${currentUser.ign}") }
     var formError by remember { mutableStateOf<String?>(null) }
     val players = remember {
@@ -165,7 +171,11 @@ fun JoinSquadModal(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Anti-Teaming Policy: Sit strictly in Slot #${match.filledSlots + 1}. Duplicate IGNs or teaming with other squads = permanent ban.",
+                        text = if (strictFullSquad) {
+                            "App-Only Squad Lock: All $playerCount players must have Clutch11 installed with a saved BGMI ID. Outsiders in BGMI room will be kicked."
+                        } else {
+                            "Anti-Teaming Policy: Sit strictly in Slot #${match.filledSlots + 1}. Duplicate IGNs or teaming with other squads = permanent ban."
+                        },
                         style = MaterialTheme.typography.bodySmall.copy(color = Amber300),
                         modifier = Modifier.padding(10.dp)
                     )
@@ -181,19 +191,81 @@ fun JoinSquadModal(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("PLAYERS IGN", style = MaterialTheme.typography.labelSmall.copy(color = Zinc400))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("PLAYERS IGN", style = MaterialTheme.typography.labelSmall.copy(color = Zinc400))
+                    if (requireRegisteredSquadmates) {
+                        androidx.compose.material3.TextButton(
+                            onClick = onShareAppInvite,
+                            modifier = Modifier.testTag("join_share_app_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Share,
+                                contentDescription = "Share Clutch11 link",
+                                tint = BrandOrange,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Send App Link to Friends",
+                                style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange)
+                            )
+                        }
+                    }
+                }
+
                 players.forEachIndexed { i, value ->
-                    OutlinedTextField(
-                        value = value,
-                        onValueChange = { players[i] = it.uppercase() },
-                        label = {
-                            Text(if (i == 0) "Player 1 (Leader)" else "Player ${i + 1} (Optional)")
-                        },
-                        singleLine = true,
-                        colors = clutchTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    val normalized = com.example.utils.AntiCheatHelper.normalizeIgn(value)
+                    val matchedUser = if (normalized.isNotBlank()) {
+                        allUsers.find { com.example.utils.AntiCheatHelper.normalizeIgn(it.ign) == normalized }
+                    } else null
+                    val hasValidPid = matchedUser != null && Regex("^\\d{8,12}$").matches(matchedUser.playerId.trim())
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = {
+                                players[i] = it.uppercase()
+                                formError = null
+                            },
+                            label = {
+                                Text(
+                                    when {
+                                        i == 0 -> "Player 1 (Leader)"
+                                        strictFullSquad -> "Player ${i + 1} IGN (Must have Clutch11)"
+                                        else -> "Player ${i + 1} (Optional)"
+                                    }
+                                )
+                            },
+                            singleLine = true,
+                            colors = clutchTextFieldColors(),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (requireRegisteredSquadmates && normalized.isNotBlank() && allUsers.isNotEmpty()) {
+                            when {
+                                matchedUser == null -> Text(
+                                    text = "✗ Not on Clutch11 yet — share app link above",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                )
+                                matchedUser.isBanned -> Text(
+                                    text = "✗ Player is banned for Fair Play violations",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Red400)
+                                )
+                                !hasValidPid -> Text(
+                                    text = "! Registered, but friend hasn't saved BGMI ID yet",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Amber300)
+                                )
+                                else -> Text(
+                                    text = "✓ Verified App User • ID ${matchedUser.playerId}",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = Emerald400)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (formError != null) {
@@ -222,10 +294,20 @@ fun JoinSquadModal(
                     }
                     Button(
                         onClick = {
-                            val clean = players.map { it.trim().uppercase() }.filter { it.isNotBlank() }
+                            val clean = players.map { com.example.utils.AntiCheatHelper.normalizeIgn(it) }.filter { it.isNotBlank() }
+                            val enforceRegistered = requireRegisteredSquadmates && currentUser.role != "admin"
+                            val missingRegistered = if (enforceRegistered && allUsers.isNotEmpty()) {
+                                clean.firstOrNull { ignName ->
+                                    val u = allUsers.find { com.example.utils.AntiCheatHelper.normalizeIgn(it.ign) == ignName }
+                                    u == null || !Regex("^\\d{8,12}$").matches(u.playerId.trim())
+                                }
+                            } else null
+
                             when {
                                 clean.isEmpty() -> formError = "Enter at least 1 player IGN."
                                 clean.distinct().size != clean.size -> formError = "Duplicate player IGNs are not allowed in the same squad."
+                                strictFullSquad && clean.size < playerCount -> formError = "Enter all $playerCount ${match.mode} teammates (every player must install Clutch11)."
+                                missingRegistered != null -> formError = "'$missingRegistered' must install Clutch11 & save their BGMI ID first."
                                 else -> {
                                     formError = null
                                     onConfirm(teamName.trim().ifBlank { currentUser.ign }, clean)
