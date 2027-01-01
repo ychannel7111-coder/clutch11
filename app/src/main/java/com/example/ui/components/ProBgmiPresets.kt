@@ -602,7 +602,7 @@ fun ProClawLayoutsSection(
                     Button(
                         onClick = {
                             val summary = if (isFiveFinger) {
-                                "CLUTCH11 5-Finger Pro Claw Setup:\n" +
+                                "CLUTCHZONE 5-Finger Pro Claw Setup:\n" +
                                     "L-Index: Fire + Crouch + Jump\n" +
                                     "L-Thumb: Joystick (75%) + Bag\n" +
                                     "R-Middle: Scope ADS\n" +
@@ -610,7 +610,7 @@ fun ProClawLayoutsSection(
                                     "R-Thumb: Aim, Prone, Reload\n" +
                                     "Tip: Transparency 30-40%, Peek & Scope on HOLD."
                             } else {
-                                "CLUTCH11 4-Finger Pro Claw Setup:\n" +
+                                "CLUTCHZONE 4-Finger Pro Claw Setup:\n" +
                                     "L-Index: Fire (130%) + Peek L/R\n" +
                                     "L-Thumb: Joystick + Bag\n" +
                                     "R-Index: Scope + Crouch\n" +
@@ -909,7 +909,7 @@ fun EsportsProSensiSection(
                             Button(
                                 onClick = {
                                     val text = buildString {
-                                        appendLine("CLUTCH11 PRO — ${pro.ign} (${pro.clawType}, ${pro.gyroStyle}):")
+                                        appendLine("CLUTCHZONE PRO — ${pro.ign} (${pro.clawType}, ${pro.gyroStyle}):")
                                         pro.rows.forEach {
                                             appendLine("${it.scope}: Cam ${it.camera}% | ADS ${it.ads}% | Gyro ${it.gyro}%")
                                         }

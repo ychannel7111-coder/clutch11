@@ -27,7 +27,7 @@ class MatchCountdownReceiver : BroadcastReceiver() {
         } else {
             "$remMin min baki hai • $matchTitle"
         }
-        val body = "Match $remMin minute mein chalu hone wala hai ($matchMap). Open Clutch11 to check slot & Room ID!"
+        val body = "Match $remMin minute mein chalu hone wala hai ($matchMap). Open ClutchZone to check slot & Room ID!"
 
         MatchNotificationHelper.showCountdownAlert(
             context = context,

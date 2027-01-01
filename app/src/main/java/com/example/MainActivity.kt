@@ -240,7 +240,7 @@ private fun Clutch11App(
             viewModel.showToast("Admin UPI ID is not configured yet.", ToastType.ERROR)
             return
         }
-        val upiUri = "upi://pay?pa=${Uri.encode(cleanUpi)}&pn=${Uri.encode("Clutch11 PRO")}&tn=${Uri.encode("Clutch11 PRO 30 Days")}&am=$amountINR&cu=INR"
+        val upiUri = "upi://pay?pa=${Uri.encode(cleanUpi)}&pn=${Uri.encode("ClutchZone PRO")}&tn=${Uri.encode("ClutchZone PRO 30 Days")}&am=$amountINR&cu=INR"
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(upiUri))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -347,7 +347,7 @@ private fun Clutch11App(
                                             .takeIf { com.example.utils.AppUpdateHelper.isValidHttpsUrl(it) }
                                             ?: "https://ychannel7111-coder.github.io/clutch11/"
                                         shareText(
-                                            "Join *${match.title}* (${match.mode} • ${match.map}) on CLUTCH11! Prize Pool: *${match.prizeUC} UC* — Entry FREE! Code: *${state.currentUser.referralCode}*\n\nDownload CLUTCH11:\n$downloadUrl"
+                                            "Join *${match.title}* (${match.mode} • ${match.map}) on CLUTCHZONE! Prize Pool: *${match.prizeUC} UC* — Entry FREE! Code: *${state.currentUser.referralCode}*\n\nDownload CLUTCHZONE:\n$downloadUrl"
                                         )
                                     },
                                     onOpenUrl = ::openBrowserUrl,
@@ -564,7 +564,7 @@ private fun Clutch11App(
                             .takeIf { AppUpdateHelper.isValidHttpsUrl(it) }
                             ?: "https://ychannel7111-coder.github.io/clutch11/"
                         shareText(
-                            "Install *CLUTCH11* to play BGMI Squad/Duo Scrims with our team & win free UC! Use my referral code *${state.currentUser.referralCode}* after login.\n\nDownload APK:\n$downloadUrl"
+                            "Install *CLUTCHZONE* to play BGMI Squad/Duo Scrims with our team & win free UC! Use my referral code *${state.currentUser.referralCode}* after login.\n\nDownload APK:\n$downloadUrl"
                         )
                     },
                     onClose = { viewModel.openJoinModal(null) },

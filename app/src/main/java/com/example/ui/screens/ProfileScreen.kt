@@ -322,7 +322,7 @@ fun ProfileScreen(
                             Text(
                                 text = when {
                                     currentUser.isElite -> "ELITE PASS"
-                                    currentUser.isPro -> "CLUTCH11 PRO"
+                                    currentUser.isPro -> "CLUTCHZONE PRO"
                                     else -> "PRO / ELITE"
                                 },
                                 style = MaterialTheme.typography.labelLarge.copy(
@@ -573,7 +573,7 @@ fun ProfileScreen(
             title = { Text("Delete Account?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
-                    "This will initiate permanent deletion of your Clutch11 profile, IGN, coin balance, and match history. Active Google Play subscriptions must also be cancelled in Google Play Store.",
+                    "This will initiate permanent deletion of your ClutchZone profile, IGN, coin balance, and match history. Active Google Play subscriptions must also be cancelled in Google Play Store.",
                     style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
                 )
             },

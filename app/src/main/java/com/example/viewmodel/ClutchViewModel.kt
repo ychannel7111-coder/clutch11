@@ -249,7 +249,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                                 appCtx,
                                 roomKey.hashCode(),
                                 "🔑 Room ID Ready: ${match.title}",
-                                "Room ID: ${match.roomId}$passNote • Open Clutch11 & join BGMI lobby now!"
+                                "Room ID: ${match.roomId}$passNote • Open ClutchZone & join BGMI lobby now!"
                             )
                         }
                     }
@@ -261,7 +261,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                                 appCtx,
                                 key.hashCode(),
                                 "${match.title} is LIVE!",
-                                if (match.roomId.isNotBlank()) "Room ID: ${match.roomId} • Open Clutch11 to join!" else "Open Clutch11 to check Room ID & Password."
+                                if (match.roomId.isNotBlank()) "Room ID: ${match.roomId} • Open ClutchZone to join!" else "Open ClutchZone to check Room ID & Password."
                             )
                         }
                     }
@@ -318,9 +318,9 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                                 notificationId = cd15Key.hashCode(),
                                 title = "🔥 Sirf $remMin min baki hai • ${match.title}",
                                 message = if (match.roomId.isNotBlank()) {
-                                    "Room ID: ${match.roomId} • Open Clutch11 to join fast!"
+                                    "Room ID: ${match.roomId} • Open ClutchZone to join fast!"
                                 } else {
-                                    "Match $remMin minute mein chalu hoga! Room ID & Password ke liye Clutch11 kholein."
+                                    "Match $remMin minute mein chalu hoga! Room ID & Password ke liye ClutchZone kholein."
                                 },
                                 targetStartMillis = startMs
                             )
@@ -540,7 +540,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(session = session, authBusy = false, isConnecting = true) }
                 refreshCloudData(session, initial = true)
                 startAutoSync()
-                showToast("Login successful! Welcome to CLUTCH11.", ToastType.SUCCESS)
+                showToast("Login successful! Welcome to CLUTCHZONE.", ToastType.SUCCESS)
             }.onFailure { err ->
                 _uiState.update { it.copy(authBusy = false) }
                 showToast(err.message ?: "Social login failed.", ToastType.ERROR)
@@ -1097,7 +1097,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             }
             if ((match.mode == "DUO" || match.mode == "SQUAD") && normalizedPlayers.size < requiredPlayers) {
                 showToast(
-                    "All $requiredPlayers ${match.mode} players must be filled! Every friend needs Clutch11 installed.",
+                    "All $requiredPlayers ${match.mode} players must be filled! Every friend needs ClutchZone installed.",
                     ToastType.ERROR
                 )
                 return
@@ -1108,14 +1108,14 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (member == null) {
                     showToast(
-                        "'$ignCandidate' is not on Clutch11 yet! Share the app link so all squadmates register first.",
+                        "'$ignCandidate' is not on ClutchZone yet! Share the app link so all squadmates register first.",
                         ToastType.ERROR
                     )
                     return
                 }
                 if (!Regex("^\\d{8,12}$").matches(member.playerId.trim())) {
                     showToast(
-                        "'$ignCandidate' must save their BGMI Player ID in Clutch11 before joining.",
+                        "'$ignCandidate' must save their BGMI Player ID in ClutchZone before joining.",
                         ToastType.ERROR
                     )
                     return

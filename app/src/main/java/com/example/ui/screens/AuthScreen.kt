@@ -252,7 +252,7 @@ fun ConnectingScreen() {
                     Text(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = Color.White)) { append("CLUTCH") }
-                            withStyle(SpanStyle(color = BrandOrange)) { append("11") }
+                            withStyle(SpanStyle(color = BrandOrange)) { append("ZONE") }
                         },
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontSize = 36.sp,
@@ -418,7 +418,7 @@ fun CloudAuthScreen(
                     Text(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = Color.White)) { append("CLUTCH") }
-                            withStyle(SpanStyle(color = BrandOrange)) { append("11") }
+                            withStyle(SpanStyle(color = BrandOrange)) { append("ZONE") }
                         },
                         style = MaterialTheme.typography.displayMedium.copy(letterSpacing = 1.6.sp)
                     )
@@ -510,7 +510,7 @@ fun CloudAuthScreen(
                             )
                         } else {
                             Text(
-                                text = if (isSignup) "CREATE FREE ACCOUNT (+100 COINS)" else "LOGIN TO CLUTCH11",
+                                text = if (isSignup) "CREATE FREE ACCOUNT (+100 COINS)" else "LOGIN TO CLUTCHZONE",
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }

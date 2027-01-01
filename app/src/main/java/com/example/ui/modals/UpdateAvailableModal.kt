@@ -100,9 +100,9 @@ fun UpdateAvailableModal(
                 Text(
                     text = updateMessage.ifBlank {
                         if (isWebsiteUpdate) {
-                            "A new version of Clutch11 is ready with the latest features, anti-cheat upgrades, and fixes."
+                            "A new version of ClutchZone is ready with the latest features, anti-cheat upgrades, and fixes."
                         } else {
-                            "A new version of Clutch11 is available on Google Play with the latest matches and improvements."
+                            "A new version of ClutchZone is available on Google Play with the latest matches and improvements."
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300),

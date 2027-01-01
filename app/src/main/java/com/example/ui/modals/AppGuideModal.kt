@@ -85,8 +85,8 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
     GuideLanguage.ENGLISH -> GuideContent(
         headerTitle = "Player Guide & Benefits",
         headerSubtitle = "Choose your preferred language below",
-        aboutTitle = "1. What is Clutch11?",
-        aboutBody = "Clutch11 is a free BGMI community esports & custom room platform. All matches run using 100% free virtual coins with zero real-money deposits.",
+        aboutTitle = "1. What is ClutchZone?",
+        aboutBody = "ClutchZone is a free BGMI community esports & custom room platform. All matches run using 100% free virtual coins with zero real-money deposits.",
         howToTitle = "2. How to Use (4 Easy Steps)",
         howToSteps = listOf(
             "Step 1: Go to Profile and save your BGMI IGN and valid 8–12 digit Player ID.",
@@ -99,7 +99,7 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
             "Free daily custom rooms & UC giveaways with zero entry deposit.",
             "Free Pro Sensitivity codes, Claw HUD layouts & VIP Clan Name generator.",
             "Fair-play protected lobbies (anti-teaming, duplicate proof & hacker ID bans).",
-            "Optional Clutch11 PRO Pass unlocks 4F/5F Pro Layouts, 20 Pro Sensi setups & Ad-Free mode."
+            "Optional ClutchZone PRO Pass unlocks 4F/5F Pro Layouts, 20 Pro Sensi setups & Ad-Free mode."
         ),
         rulesTitle = "4. Fair Play Guidelines",
         rulesList = listOf(
@@ -113,8 +113,8 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
     GuideLanguage.HINDI -> GuideContent(
         headerTitle = "नए खिलाड़ियों की गाइड और फायदे",
         headerSubtitle = "अपनी भाषा चुनें और पूरी जानकारी पढ़ें",
-        aboutTitle = "1. Clutch11 ऐप क्या है?",
-        aboutBody = "Clutch11 एक फ्री BGMI कम्युनिटी ईस्पोर्ट्स और कस्टम रूम ऐप है। इसमें सभी मैच 100% फ्री वर्चुअल कॉइन्स से चलते हैं — असली पैसे जमा करने की कोई ज़रूरत नहीं है।",
+        aboutTitle = "1. ClutchZone ऐप क्या है?",
+        aboutBody = "ClutchZone एक फ्री BGMI कम्युनिटी ईस्पोर्ट्स और कस्टम रूम ऐप है। इसमें सभी मैच 100% फ्री वर्चुअल कॉइन्स से चलते हैं — असली पैसे जमा करने की कोई ज़रूरत नहीं है।",
         howToTitle = "2. ऐप कैसे इस्तेमाल करें (4 आसान स्टेप्स)",
         howToSteps = listOf(
             "स्टेप 1: Profile में जाकर अपना सही BGMI नाम (IGN) और 8–12 अंकों की Player ID सेव करें।",
@@ -127,7 +127,7 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
             "बिना किसी पैसे के रोज़ फ्री कस्टम रूम और UC गिवअवे में खेलने का मौका।",
             "फ्री Pro Sensitivity कोड्स, Claw HUD लेआउट्स और VIP क्लैन नेम टूल्स।",
             "पूरी तरह से फेयर-प्ले लॉबी (एंटी-टीमिंग, डुप्लीकेट स्क्रीनशॉट और हैकर ID बैन सुरक्षा)।",
-            "Clutch11 PRO से Ad-Free अनुभव, 4F/5F Pro Layouts और 20 ईस्पोर्ट्स प्रो सेंसिटिविटी मिलती है।"
+            "ClutchZone PRO से Ad-Free अनुभव, 4F/5F Pro Layouts और 20 ईस्पोर्ट्स प्रो सेंसिटिविटी मिलती है।"
         ),
         rulesTitle = "4. जरूरी नियम (Fair Play Guidelines)",
         rulesList = listOf(
@@ -141,8 +141,8 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
     GuideLanguage.MARATHI -> GuideContent(
         headerTitle = "नवीन खेळाडूंसाठी गाईड व फायदे",
         headerSubtitle = "तुमची आवडती भाषा निवडा",
-        aboutTitle = "1. Clutch11 अ‍ॅप काय आहे?",
-        aboutBody = "Clutch11 हे एक मोफत BGMI कम्युनिटी ईस्पोर्ट्स व कस्टम रूम अ‍ॅप आहे. सर्व सामने 100% मोफत व्हर्च्युअल कॉइन्सवर चालतात — कोणतेही खरे पैसे भरावे लागत नाहीत.",
+        aboutTitle = "1. ClutchZone अ‍ॅप काय आहे?",
+        aboutBody = "ClutchZone हे एक मोफत BGMI कम्युनिटी ईस्पोर्ट्स व कस्टम रूम अ‍ॅप आहे. सर्व सामने 100% मोफत व्हर्च्युअल कॉइन्सवर चालतात — कोणतेही खरे पैसे भरावे लागत नाहीत.",
         howToTitle = "2. अ‍ॅप कसे वापरावे (4 सोप्या पायऱ्या)",
         howToSteps = listOf(
             "पायरी 1: Profile मध्ये जाऊन तुमचे BGMI नाव (IGN) आणि 8–12 अंकी Player ID सेव्ह करा.",
@@ -155,7 +155,7 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
             "कोणतीही एन्ट्री फी न देता दररोज मोफत कस्टम रूम्स आणि UC गिव्हअवे.",
             "मोफत Pro Sensitivity कोड्स, Claw HUD लेआउट्स आणि VIP क्लॅन नेम टूल्स.",
             "सुरक्षित फेअर-प्ले लॉबी (अँटी-टीमिंग, डुप्लिकेट स्क्रीनशॉट आणि हॅकर ID बॅन संरक्षण).",
-            "Clutch11 PRO मध्ये Ad-Free अनुभव, 4F/5F Pro Layouts आणि 20 प्रो सेटअप्स मिळतात."
+            "ClutchZone PRO मध्ये Ad-Free अनुभव, 4F/5F Pro Layouts आणि 20 प्रो सेटअप्स मिळतात."
         ),
         rulesTitle = "4. महत्त्वाचे नियम (Fair Play Guidelines)",
         rulesList = listOf(
@@ -169,8 +169,8 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
     GuideLanguage.KANNADA -> GuideContent(
         headerTitle = "ಹೊಸ ಆಟಗಾರರ ಮಾರ್ಗದರ್ಶಿ ಮತ್ತು ಲಾಭಗಳು",
         headerSubtitle = "ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
-        aboutTitle = "1. Clutch11 ಆಪ್ ಎಂದರೇನು?",
-        aboutBody = "Clutch11 ಒಂದು ಉಚಿತ BGMI ಕಮ್ಯುನಿಟಿ ಇ-ಸ್ಪೋರ್ಟ್ಸ್ ಮತ್ತು ಕಸ್ಟಮ್ ರೂಮ್ ಆಪ್ ಆಗಿದೆ. ಎಲ್ಲಾ ಪಂದ್ಯಗಳು 100% ಉಚಿತ ವರ್ಚುವಲ್ ನಾಣ್ಯಗಳಿಂದ ನಡೆಯುತ್ತವೆ — ನಿಜವಾದ ಹಣ ಪಾವತಿ ಇಲ್ಲ.",
+        aboutTitle = "1. ClutchZone ಆಪ್ ಎಂದರೇನು?",
+        aboutBody = "ClutchZone ಒಂದು ಉಚಿತ BGMI ಕಮ್ಯುನಿಟಿ ಇ-ಸ್ಪೋರ್ಟ್ಸ್ ಮತ್ತು ಕಸ್ಟಮ್ ರೂಮ್ ಆಪ್ ಆಗಿದೆ. ಎಲ್ಲಾ ಪಂದ್ಯಗಳು 100% ಉಚಿತ ವರ್ಚುವಲ್ ನಾಣ್ಯಗಳಿಂದ ನಡೆಯುತ್ತವೆ — ನಿಜವಾದ ಹಣ ಪಾವತಿ ಇಲ್ಲ.",
         howToTitle = "2. ಆಪ್ ಬಳಸುವುದು ಹೇಗೆ (4 ಸುಲಭ ಹಂತಗಳು)",
         howToSteps = listOf(
             "ಹಂತ 1: Profile ಗೆ ಹೋಗಿ ನಿಮ್ಮ BGMI ಹೆಸರು (IGN) ಮತ್ತು 8–12 ಅಂಕಿಯ Player ID ಉಳಿಸಿ.",
@@ -183,7 +183,7 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
             "ಯಾವುದೇ ಪ್ರವೇಶ ಶುಲ್ಕವಿಲ್ಲದೆ ಪ್ರತಿದಿನ ಉಚಿತ ಕಸ್ಟಮ್ ರೂಮ್‌ಗಳು ಮತ್ತು UC ಗಿವ್‌ಅವೇ.",
             "ಉಚಿತ Pro Sensitivity ಕೋಡ್‌ಗಳು, Claw HUD ಲೇಔಟ್‌ಗಳು ಮತ್ತು VIP ಕ್ಲಾನ್ ಹೆಸರುಗಳು.",
             "ಸುರಕ್ಷಿತ ಫೇರ್-ಪ್ಲೇ ಲಾಬಿಗಳು (ಆಂಟಿ-ಟೀಮಿಂಗ್, ನಕಲಿ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಮತ್ತು ಹ್ಯಾಕರ್ ID ನಿಷೇಧ).",
-            "Clutch11 PRO ಮೂಲಕ ಜಾಹೀರಾತು-ರಹಿತ ಅನುಭವ, 4F/5F ಲೇಔಟ್‌ಗಳು ಮತ್ತು 20 ಪ್ರೊ ಸೆನ್ಸಿ ಸಿಗುತ್ತದೆ."
+            "ClutchZone PRO ಮೂಲಕ ಜಾಹೀರಾತು-ರಹಿತ ಅನುಭವ, 4F/5F ಲೇಔಟ್‌ಗಳು ಮತ್ತು 20 ಪ್ರೊ ಸೆನ್ಸಿ ಸಿಗುತ್ತದೆ."
         ),
         rulesTitle = "4. ಪ್ರಮುಖ ನಿಯಮಗಳು (Fair Play)",
         rulesList = listOf(
@@ -197,8 +197,8 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
     GuideLanguage.TELUGU -> GuideContent(
         headerTitle = "కొత్త ఆటగాళ్ల గైడ్ & ప్రయోజనాలు",
         headerSubtitle = "మీకు నచ్చిన భాషను ఎంచుకోండి",
-        aboutTitle = "1. Clutch11 యాప్ అంటే ఏమిటి?",
-        aboutBody = "Clutch11 అనేది ఉచిత BGMI కమ్యూనిటీ ఇ-స్పోర్ట్స్ & కస్టమ్ రూమ్ యాప్. అన్ని మ్యాచ్‌లు 100% ఉచిత వర్చువల్ కాయిన్స్‌తో జరుగుతాయి — నిజమైన డబ్బు డిపాజిట్ అవసరం లేదు.",
+        aboutTitle = "1. ClutchZone యాప్ అంటే ఏమిటి?",
+        aboutBody = "ClutchZone అనేది ఉచిత BGMI కమ్యూనిటీ ఇ-స్పోర్ట్స్ & కస్టమ్ రూమ్ యాప్. అన్ని మ్యాచ్‌లు 100% ఉచిత వర్చువల్ కాయిన్స్‌తో జరుగుతాయి — నిజమైన డబ్బు డిపాజిట్ అవసరం లేదు.",
         howToTitle = "2. యాప్ ఎలా ఉపయోగించాలి (4 సులభ దశలు)",
         howToSteps = listOf(
             "దశ 1: Profile లోకి వెళ్లి మీ BGMI పేరు (IGN) మరియు 8–12 అంకెల Player ID సేవ్ చేయండి.",
@@ -211,7 +211,7 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
             "ఎలాంటి డబ్బు ఖర్చు లేకుండా రోజూ ఉచిత కస్టమ్ రూమ్స్ & UC గివ్‌అవేలు.",
             "ఉచిత Pro Sensitivity కోడ్స్, Claw HUD లేఅవుట్స్ మరియు VIP క్లాన్ నేమ్స్.",
             "పూర్తి ఫెయిర్-ప్లే భద్రత (యాంటీ-టీమింగ్, డూప్లికేట్ స్క్రీన్‌షాట్ & హ్యాకర్ ID బ్యాన్).",
-            "Clutch11 PRO తో యాడ్స్ లేని అనుభవం, 4F/5F ప్రో లేఅవుట్స్ & 20 ప్రో సెన్సి పొందండి."
+            "ClutchZone PRO తో యాడ్స్ లేని అనుభవం, 4F/5F ప్రో లేఅవుట్స్ & 20 ప్రో సెన్సి పొందండి."
         ),
         rulesTitle = "4. ముఖ్య నియమాలు (Fair Play)",
         rulesList = listOf(
@@ -225,8 +225,8 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
     GuideLanguage.TAMIL -> GuideContent(
         headerTitle = "புதிய வீரர்களுக்கான வழிகாட்டி & நன்மைகள்",
         headerSubtitle = "உங்கள் விருப்பமான மொழியைத் தேர்ந்தெடுக்கவும்",
-        aboutTitle = "1. Clutch11 ஆப் என்றால் என்ன?",
-        aboutBody = "Clutch11 என்பது இலவச BGMI கம்யூனிட்டி இ-ஸ்போர்ட்ஸ் மற்றும் கஸ்டம் ரூம் செயலியாகும். அனைத்து போட்டிகளும் 100% இலவச விர்ச்சுவல் காயின்களால் இயங்குகின்றன — பணம் செலுத்தத் தேவையில்லை.",
+        aboutTitle = "1. ClutchZone ஆப் என்றால் என்ன?",
+        aboutBody = "ClutchZone என்பது இலவச BGMI கம்யூனிட்டி இ-ஸ்போர்ட்ஸ் மற்றும் கஸ்டம் ரூம் செயலியாகும். அனைத்து போட்டிகளும் 100% இலவச விர்ச்சுவல் காயின்களால் இயங்குகின்றன — பணம் செலுத்தத் தேவையில்லை.",
         howToTitle = "2. எப்படி பயன்படுத்துவது (4 எளிய படிகள்)",
         howToSteps = listOf(
             "படி 1: Profile-க்கு சென்று உங்கள் BGMI பெயர் (IGN) மற்றும் 8–12 இலக்க Player ID-ஐ சேமிக்கவும்.",
@@ -239,7 +239,7 @@ private fun guideContentFor(lang: GuideLanguage): GuideContent = when (lang) {
             "எந்த நுழைவு கட்டணமும் இல்லாமல் தினசரி இலவச கஸ்டம் ரூம்கள் & UC கிவ்அவே.",
             "இலவச Pro Sensitivity கோடுகள், Claw HUD அமைப்புகள் மற்றும் VIP கிளான் பெயர்கள்.",
             "பாதுகாப்பான ஃபேர்-ப்ளே லாபி (ஆன்டி-டீமிங், போலி ஸ்கிரீன்ஷாட் & ஹேக்கர் ID தடை).",
-            "Clutch11 PRO மூலம் விளம்பரமில்லா அனுபவம், 4F/5F லேஅவுட்கள் & 20 ப்ரோ சென்சி கிடைக்கும்."
+            "ClutchZone PRO மூலம் விளம்பரமில்லா அனுபவம், 4F/5F லேஅவுட்கள் & 20 ப்ரோ சென்சி கிடைக்கும்."
         ),
         rulesTitle = "4. முக்கிய விதிகள் (Fair Play)",
         rulesList = listOf(

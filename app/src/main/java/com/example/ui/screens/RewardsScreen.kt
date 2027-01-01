@@ -294,7 +294,7 @@ fun RewardsScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (currentUser.isPro) "PRO PASS ACTIVE" else "CLUTCH11 PRO PASS",
+                            text = if (currentUser.isPro) "PRO PASS ACTIVE" else "CLUTCHZONE PRO PASS",
                             style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
                         )
                         Text(

@@ -116,7 +116,7 @@ fun formatNumber(value: Int): String = NumberFormat.getNumberInstance(Locale.US)
 fun ClutchLogo(modifier: Modifier = Modifier.size(30.dp)) {
     Image(
         painter = painterResource(id = R.drawable.ic_clutch11_logo),
-        contentDescription = "Clutch11 Logo",
+        contentDescription = "ClutchZone Logo",
         contentScale = ContentScale.Crop,
         modifier = modifier.clip(RoundedCornerShape(8.dp))
     )
@@ -221,7 +221,7 @@ fun ClutchTopHeader(
                         Text(
                             text = buildAnnotatedString {
                                 withStyle(SpanStyle(color = Color.White)) { append("CLUTCH") }
-                                withStyle(SpanStyle(color = BrandOrange)) { append("11") }
+                                withStyle(SpanStyle(color = BrandOrange)) { append("ZONE") }
                             },
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontSize = 18.sp,

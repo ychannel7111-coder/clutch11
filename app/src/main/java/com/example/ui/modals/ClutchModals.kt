@@ -172,7 +172,7 @@ fun JoinSquadModal(
                 ) {
                     Text(
                         text = if (strictFullSquad) {
-                            "App-Only Squad Lock: All $playerCount players must have Clutch11 installed with a saved BGMI ID. Outsiders in BGMI room will be kicked."
+                            "App-Only Squad Lock: All $playerCount players must have ClutchZone installed with a saved BGMI ID. Outsiders in BGMI room will be kicked."
                         } else {
                             "Anti-Teaming Policy: Sit strictly in Slot #${match.filledSlots + 1}. Duplicate IGNs or teaming with other squads = permanent ban."
                         },
@@ -204,7 +204,7 @@ fun JoinSquadModal(
                         ) {
                             Icon(
                                 Icons.Rounded.Share,
-                                contentDescription = "Share Clutch11 link",
+                                contentDescription = "Share ClutchZone link",
                                 tint = BrandOrange,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -235,7 +235,7 @@ fun JoinSquadModal(
                                 Text(
                                     when {
                                         i == 0 -> "Player 1 (Leader)"
-                                        strictFullSquad -> "Player ${i + 1} IGN (Must have Clutch11)"
+                                        strictFullSquad -> "Player ${i + 1} IGN (Must have ClutchZone)"
                                         else -> "Player ${i + 1} (Optional)"
                                     }
                                 )
@@ -248,7 +248,7 @@ fun JoinSquadModal(
                         if (requireRegisteredSquadmates && normalized.isNotBlank() && allUsers.isNotEmpty()) {
                             when {
                                 matchedUser == null -> Text(
-                                    text = "✗ Not on Clutch11 yet — share app link above",
+                                    text = "✗ Not on ClutchZone yet — share app link above",
                                     style = MaterialTheme.typography.labelSmall.copy(color = Red400)
                                 )
                                 matchedUser.isBanned -> Text(
@@ -306,8 +306,8 @@ fun JoinSquadModal(
                             when {
                                 clean.isEmpty() -> formError = "Enter at least 1 player IGN."
                                 clean.distinct().size != clean.size -> formError = "Duplicate player IGNs are not allowed in the same squad."
-                                strictFullSquad && clean.size < playerCount -> formError = "Enter all $playerCount ${match.mode} teammates (every player must install Clutch11)."
-                                missingRegistered != null -> formError = "'$missingRegistered' must install Clutch11 & save their BGMI ID first."
+                                strictFullSquad && clean.size < playerCount -> formError = "Enter all $playerCount ${match.mode} teammates (every player must install ClutchZone)."
+                                missingRegistered != null -> formError = "'$missingRegistered' must install ClutchZone & save their BGMI ID first."
                                 else -> {
                                     formError = null
                                     onConfirm(teamName.trim().ifBlank { currentUser.ign }, clean)
@@ -978,11 +978,11 @@ fun ReferModal(
                 Button(
                     onClick = {
                         val linkPart = if (cleanDownloadUrl != null) {
-                            "\n\nDownload CLUTCH11:\n$cleanDownloadUrl"
+                            "\n\nDownload CLUTCHZONE:\n$cleanDownloadUrl"
                         } else {
                             ""
                         }
-                        val text = "Join me on CLUTCH11! Play FREE BGMI Classic & TDM scrims and win UC giveaways. Use code *${currentUser.referralCode}* for +50 Coins!$linkPart"
+                        val text = "Join me on CLUTCHZONE! Play FREE BGMI Classic & TDM scrims and win UC giveaways. Use code *${currentUser.referralCode}* for +50 Coins!$linkPart"
                         onShareWhatsApp(text)
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -1084,7 +1084,7 @@ fun ProPaymentModal(
                         }
                         Column {
                             Text(
-                                text = if (selectedTier == "ELITE") "ELITE CLAN PASS" else "CLUTCH11 PRO",
+                                text = if (selectedTier == "ELITE") "ELITE CLAN PASS" else "CLUTCHZONE PRO",
                                 style = MaterialTheme.typography.titleLarge.copy(color = Color.White)
                             )
                             Text(
@@ -1238,7 +1238,7 @@ fun ProPaymentModal(
                         border = BorderStroke(1.dp, Emerald400.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        val tierName = if (currentUser.isElite) "ELITE CLAN PASS" else "CLUTCH11 PRO"
+                        val tierName = if (currentUser.isElite) "ELITE CLAN PASS" else "CLUTCHZONE PRO"
                         val activeText = currentUser.proDaysLeft?.let { days ->
                             "$tierName ACTIVE ✓ ($days days remaining)"
                         } ?: "$tierName ACTIVE ✓"
@@ -2047,7 +2047,7 @@ fun LiveCastModal(
                     ) {
                         PulsingDot(Red500, 9.dp)
                         Text(
-                            "CLUTCH11 LIVE CAST",
+                            "CLUTCHZONE LIVE CAST",
                             style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
                         )
                     }

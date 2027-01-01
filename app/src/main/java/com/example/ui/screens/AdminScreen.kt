@@ -347,7 +347,7 @@ fun AdminScreen(
                                 Button(
                                     onClick = {
                                         onShareText(
-                                            "🔥 *CLUTCH11 BGMI Scrims App* download karo aur roz FREE entry se UC jeeto!\n\n✅ Daily Classic & TDM Scrims\n✅ Live Countdown + Room ID Alerts\n✅ Winners List + Fast UC Payout\n\n📲 Direct APK Download:\n$downloadWebsite"
+                                            "🔥 *CLUTCHZONE BGMI Scrims App* download karo aur roz FREE entry se UC jeeto!\n\n✅ Daily Classic & TDM Scrims\n✅ Live Countdown + Room ID Alerts\n✅ Winners List + Fast UC Payout\n\n📲 Direct APK Download:\n$downloadWebsite"
                                         )
                                     },
                                     colors = ButtonDefaults.buttonColors(
@@ -960,7 +960,7 @@ fun AdminScreen(
                                     style = MaterialTheme.typography.titleMedium.copy(color = Color.White)
                                 )
                                 Text(
-                                    text = "Requires all DUO (2) & SQUAD (4) teammates to install Clutch11 and save their BGMI ID before the team can join.",
+                                    text = "Requires all DUO (2) & SQUAD (4) teammates to install ClutchZone and save their BGMI ID before the team can join.",
                                     style = MaterialTheme.typography.bodySmall.copy(color = Zinc400)
                                 )
                             }
@@ -1750,7 +1750,7 @@ private fun AdminMatchRow(
             },
             text = {
                 Text(
-                    "This permanently blocks $banName from joining Clutch11 matches or redeeming UC for teaming/cheating.",
+                    "This permanently blocks $banName from joining ClutchZone matches or redeeming UC for teaming/cheating.",
                     style = MaterialTheme.typography.bodyMedium.copy(color = Zinc300)
                 )
             },
@@ -2000,7 +2000,7 @@ private fun AdminMatchRow(
                                             )
                                         )
                                         Text(
-                                            text = if (m.userId != null) "Clutch11 ID ✓ (+1 Win)" else "Not on app → Captain",
+                                            text = if (m.userId != null) "ClutchZone ID ✓ (+1 Win)" else "Not on app → Captain",
                                             style = MaterialTheme.typography.bodySmall.copy(
                                                 color = if (m.userId != null) Emerald400 else Zinc400,
                                                 fontSize = 10.sp
@@ -2398,7 +2398,7 @@ private fun AdminMatchRow(
                             .takeIf { it.startsWith("https://", ignoreCase = true) }
                             ?: "https://ychannel7111-coder.github.io/clutch11/"
                         onShareText(
-                            "🔥 *${match.title}* (${match.mode} • ${match.map})\n🏆 Prize Pool: *${match.prizeUC} UC*\n⏰ Time: *${match.dateTime}*\n🎯 Slots Left: *$slotsLeft*\n\n📲 Install *CLUTCH11* & join FREE:\n$downloadUrl"
+                            "🔥 *${match.title}* (${match.mode} • ${match.map})\n🏆 Prize Pool: *${match.prizeUC} UC*\n⏰ Time: *${match.dateTime}*\n🎯 Slots Left: *$slotsLeft*\n\n📲 Install *CLUTCHZONE* & join FREE:\n$downloadUrl"
                         )
                     }
                     if (match.joinedUserIds.isNotEmpty()) {

@@ -541,7 +541,7 @@ fun BgmiToolsScreen(
                             Button(
                                 onClick = {
                                     val summary = buildString {
-                                        appendLine("CLUTCH11 BGMI Sensi (${selectedPreset.label}):")
+                                        appendLine("CLUTCHZONE BGMI Sensi (${selectedPreset.label}):")
                                         selectedPreset.rows.forEach {
                                             val g = if (it.gyro == 0) "OFF" else "${it.gyro}%"
                                             appendLine("${it.scope}: Cam ${it.camera}% | ADS ${it.ads}% | Gyro $g")

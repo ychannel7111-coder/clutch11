@@ -217,7 +217,7 @@ fun BgmiProfileSetupOverlay(
                             )
                         } else {
                             Text(
-                                text = "SAVE & ENTER CLUTCH11",
+                                text = "SAVE & ENTER CLUTCHZONE",
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }

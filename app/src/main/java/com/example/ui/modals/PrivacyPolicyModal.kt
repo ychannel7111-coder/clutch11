@@ -90,7 +90,7 @@ fun PrivacyPolicyModal(onClose: () -> Unit) {
                 ) {
                     PolicySection(
                         title = "1. Community Platform Disclaimer",
-                        body = "Clutch11 is an independent esports community app. It is not affiliated with, endorsed by, or sponsored by KRAFTON, Inc. or BGMI."
+                        body = "ClutchZone is an independent esports community app. It is not affiliated with, endorsed by, or sponsored by KRAFTON, Inc. or BGMI."
                     )
                     PolicySection(
                         title = "2. No Real-Money Gambling",
@@ -102,7 +102,7 @@ fun PrivacyPolicyModal(onClose: () -> Unit) {
                     )
                     PolicySection(
                         title = "4. Ads & Optional PRO Membership",
-                        body = "Clutch11 displays Google AdMob rewarded and banner ads to support free community tournaments. Optional PRO memberships are billed securely through Google Play Billing and can be cancelled anytime in Google Play Store."
+                        body = "ClutchZone displays Google AdMob rewarded and banner ads to support free community tournaments. Optional PRO memberships are billed securely through Google Play Billing and can be cancelled anytime in Google Play Store."
                     )
                     PolicySection(
                         title = "5. Anti-Cheat & Fair Play",

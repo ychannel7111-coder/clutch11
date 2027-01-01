@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Clutch11"
+rootProject.name = "ClutchZone"
 
 include(":app")

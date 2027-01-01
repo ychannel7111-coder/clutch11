@@ -269,9 +269,9 @@ class PlayBillingManager(context: Context) {
 
         val isActive = activePurchased.isNotEmpty()
         val msg = when {
-            isActive && isUserAction -> "Clutch11 PRO unlocked via Google Play!"
+            isActive && isUserAction -> "ClutchZone PRO unlocked via Google Play!"
             hasPending && isUserAction -> "Payment pending confirmation in Google Play."
-            isUserAction -> "No active Clutch11 PRO subscription found on this Google account."
+            isUserAction -> "No active ClutchZone PRO subscription found on this Google account."
             else -> null
         }
 

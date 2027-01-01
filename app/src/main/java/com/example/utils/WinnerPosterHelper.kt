@@ -56,7 +56,7 @@ object WinnerPosterHelper {
                 file
             )
             val caption = buildString {
-                append("🏆 *${data.rank}* in *${data.matchTitle}* on CLUTCH11!\n")
+                append("🏆 *${data.rank}* in *${data.matchTitle}* on CLUTCHZONE!\n")
                 append("Squad: *${data.teamName}* • *${data.kills} Kills* • Prize Pool: *${data.prizeUC} UC*\n")
                 if (data.referralCode.isNotBlank()) {
                     append("Use my code *${data.referralCode}* for +50 Welcome Coins!\n")
@@ -147,10 +147,10 @@ object WinnerPosterHelper {
         }
         val brandAccentPaint = Paint(brandPaint).apply { color = orange }
         val wClutch = brandPaint.measureText("CLUTCH")
-        val w11 = brandAccentPaint.measureText("11")
+        val w11 = brandAccentPaint.measureText("ZONE")
         val startBrandX = (w - (wClutch + w11)) / 2f
         c.drawText("CLUTCH", startBrandX, 148f, brandPaint)
-        c.drawText("11", startBrandX + wClutch, 148f, brandAccentPaint)
+        c.drawText("ZONE", startBrandX + wClutch, 148f, brandAccentPaint)
 
         val subHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = amber

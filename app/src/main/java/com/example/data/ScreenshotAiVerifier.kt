@@ -120,7 +120,7 @@ class FirebaseAiScreenshotVerifier : ScreenshotAiVerifier {
 
     private val systemPrompt = content {
         text(
-            "You are Clutch11's strict esports referee. Inspect BGMI (Battlegrounds Mobile India) match end-screen screenshots carefully. " +
+            "You are ClutchZone's strict esports referee. Inspect BGMI (Battlegrounds Mobile India) match end-screen screenshots carefully. " +
                 "Detect: (1) Rank (or VICTORY/DEFEAT for TDM), (2) Kills/Finishes count, (3) Player IGN/name, (4) Visible teammate IGNs on the squad scoreboard, (5) Match Type (Custom Room vs Classic/Arena), and (6) Date/Time if visible. " +
                 "Flag screenshots that are not BGMI result screens, are blurry/cropped to hide teammate names/numbers/IGN, look visibly edited/tampered, belong to a different player IGN or unregistered teammates (possible squad teaming/ringers), or show #1-#2 placement with abnormally low kills/damage. " +
                 "Compare detected values strictly against the player's claimed Rank, Finishes, Expected IGN, and Registered Squad Roster."
