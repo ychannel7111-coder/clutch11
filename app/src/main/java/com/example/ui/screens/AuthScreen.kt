@@ -73,14 +73,12 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.ToastMessage
-import com.example.ui.components.ClutchLogo
 import com.example.ui.components.PulsingDot
 import com.example.ui.components.ToastOverlay
 import com.example.ui.components.clutchTextFieldColors
 import com.example.ui.components.primaryBrandButtonColors
 import com.example.ui.theme.Amber300
 import com.example.ui.theme.BrandOrange
-import com.example.ui.theme.BrandOrangeDim
 import com.example.ui.theme.Emerald400
 import com.example.ui.theme.FacebookBlue
 import com.example.ui.theme.GoogleInk

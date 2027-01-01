@@ -215,7 +215,7 @@ fun HomeScreen(
                 )
                 QuickEarnCard(
                     title = if (currentUser.isPro) "VIP Pro Hub" else "Pro Tools",
-                    subtitle = "Pro Sensi & Claw",
+                    subtitle = "Sensi & Claw",
                     accent = if (currentUser.isPro) Amber400 else Emerald400,
                     icon = Icons.Rounded.Tune,
                     onClick = onOpenTools,
@@ -376,7 +376,7 @@ fun HomeScreen(
                                 text = if (hasClaimedToday) {
                                     "Watch 1 quick video ad for +25 bonus coins ($adsToday/${economy.maxAdsPerDay})"
                                 } else {
-                                    "Claim +50 free virtual coins once per day"
+                                    "Free +50 coins daily • Streak bonus"
                                 },
                                 style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400),
                                 maxLines = 1,

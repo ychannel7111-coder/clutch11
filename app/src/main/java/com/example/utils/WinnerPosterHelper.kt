@@ -44,7 +44,7 @@ object WinnerPosterHelper {
                     f.delete()
                 }
             }
-            val file = File(posterDir, "clutch11_winner_${System.currentTimeMillis()}.png")
+            val file = File(posterDir, "clutchzone_winner_${System.currentTimeMillis()}.png")
             FileOutputStream(file).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 95, out)
             }
@@ -126,7 +126,7 @@ object WinnerPosterHelper {
         }
         val bLen = 64f
         // TL
-        c.drawLine(42f, 96f, 42f, 42f + 36f, bracketPaint)
+        c.drawLine(42f, 78f, 42f, 118f, bracketPaint)
         c.drawLine(78f, 42f, 118f, 42f, bracketPaint)
         // TR
         c.drawLine(w - 118f, 42f, w - 78f, 42f, bracketPaint)
