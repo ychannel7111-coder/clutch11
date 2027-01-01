@@ -23,9 +23,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -85,6 +88,7 @@ import com.example.data.AiVerificationResult
 import com.example.util.ImageUtils
 import com.example.utils.AntiCheatHelper
 import com.example.utils.CollusionPairAlert
+import com.example.utils.MatchTimeHelper
 import kotlin.math.roundToInt
 
 @Composable
@@ -114,6 +118,8 @@ fun AdminScreen(
     BackHandler(onBack = onBack)
 
     var adminTab by remember { mutableStateOf("profit") }
+    var payPendingOnly by remember { mutableStateOf(true) }
+    var userSearchQuery by remember { mutableStateOf("") }
     var sponsorInput by remember(db.economy.sponsorMonthlyINR) {
         mutableStateOf(db.economy.sponsorMonthlyINR.toString())
     }
@@ -1041,6 +1047,28 @@ fun AdminScreen(
                             )
 
                             Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    "+20m" to { MatchTimeHelper.formatIstOffsetTime(20) },
+                                    "+30m" to { MatchTimeHelper.formatIstOffsetTime(30) },
+                                    "+1h" to { MatchTimeHelper.formatIstOffsetTime(60) },
+                                    "9:00 PM" to { "Today • 9:00 PM IST" },
+                                    "10:00 PM" to { "Today • 10:00 PM IST" }
+                                ).forEach { (chipLabel, timeProvider) ->
+                                    SmallActionButton(
+                                        text = chipLabel,
+                                        bg = Surface950,
+                                        fg = Amber300,
+                                        onClick = { draft = draft.copy(dateTime = timeProvider()) }
+                                    )
+                                }
+                            }
+
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -1102,12 +1130,27 @@ fun AdminScreen(
                         onBanColludingPair = onBanColludingPair,
                         adminAiCheckingKey = adminAiCheckingKey,
                         adminAiResults = adminAiResults,
-                        onAiCheckProof = onAiCheckProof
+                        onAiCheckProof = onAiCheckProof,
+                        onCopy = onCopy
                     )
                 }
             }
 
             "rewards" -> {
+                val pendingTotal = db.proRequests.count { it.status == "PENDING" } +
+                    db.rewardRequests.count { it.status == "PENDING" }
+                val totalPayCount = db.proRequests.size + db.rewardRequests.size
+                val visibleProRequests = if (payPendingOnly) {
+                    db.proRequests.filter { it.status == "PENDING" }
+                } else {
+                    db.proRequests.sortedBy { if (it.status == "PENDING") 0 else 1 }
+                }
+                val visibleRewardRequests = if (payPendingOnly) {
+                    db.rewardRequests.filter { it.status == "PENDING" }
+                } else {
+                    db.rewardRequests.sortedBy { if (it.status == "PENDING") 0 else 1 }
+                }
+
                 item {
                     Surface(
                         color = Surface850,
@@ -1138,12 +1181,35 @@ fun AdminScreen(
                         }
                     }
                 }
-                if (db.proRequests.isEmpty() && db.rewardRequests.isEmpty()) {
-                    item {
-                        EmptyAdminCard("No pending PRO or UC requests.")
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterToggleChip(
+                            label = "Pending Only ($pendingTotal)",
+                            selected = payPendingOnly,
+                            onClick = { payPendingOnly = true }
+                        )
+                        FilterToggleChip(
+                            label = "All History ($totalPayCount)",
+                            selected = !payPendingOnly,
+                            onClick = { payPendingOnly = false }
+                        )
                     }
                 }
-                items(db.proRequests, key = { "pro_${it.id}" }) { pr ->
+                if (visibleProRequests.isEmpty() && visibleRewardRequests.isEmpty()) {
+                    item {
+                        EmptyAdminCard(
+                            if (payPendingOnly) {
+                                "All caught up! No pending PRO or UC requests."
+                            } else {
+                                "No pending PRO or UC requests."
+                            }
+                        )
+                    }
+                }
+                items(visibleProRequests, key = { "pro_${it.id}" }) { pr ->
                     Surface(
                         color = Surface850,
                         shape = RoundedCornerShape(16.dp),
@@ -1192,7 +1258,7 @@ fun AdminScreen(
                         }
                     }
                 }
-                items(db.rewardRequests, key = { "rew_${it.id}" }) { req ->
+                items(visibleRewardRequests, key = { "rew_${it.id}" }) { req ->
                     Surface(
                         color = Surface850,
                         shape = RoundedCornerShape(16.dp),
@@ -1299,7 +1365,58 @@ fun AdminScreen(
             }
 
             "users" -> {
-                items(db.users, key = { it.id }) { user ->
+                val query = userSearchQuery.trim()
+                val filteredUsers = if (query.isBlank()) {
+                    db.users
+                } else {
+                    db.users.filter { u ->
+                        u.ign.contains(query, ignoreCase = true) ||
+                            u.playerId.contains(query, ignoreCase = true)
+                    }
+                }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = userSearchQuery,
+                            onValueChange = { userSearchQuery = it },
+                            label = { Text("Search by BGMI IGN or Player ID") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = "Search players",
+                                    tint = Zinc400
+                                )
+                            },
+                            trailingIcon = {
+                                if (userSearchQuery.isNotBlank()) {
+                                    IconButton(onClick = { userSearchQuery = "" }) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Clear search",
+                                            tint = Zinc400
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            colors = clutchTextFieldColors(),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_user_search_input")
+                        )
+                        Text(
+                            text = "Showing ${filteredUsers.size} of ${db.users.size} players",
+                            style = MaterialTheme.typography.labelSmall.copy(color = Zinc400)
+                        )
+                    }
+                }
+                if (filteredUsers.isEmpty()) {
+                    item {
+                        EmptyAdminCard("No player matching \"$query\".")
+                    }
+                }
+                items(filteredUsers, key = { it.id }) { user ->
                     Surface(
                         color = Surface850,
                         shape = RoundedCornerShape(16.dp),
@@ -1392,7 +1509,8 @@ private fun AdminMatchRow(
     onBanColludingPair: (userIdA: String, userIdB: String) -> Unit,
     adminAiCheckingKey: String?,
     adminAiResults: Map<String, AiVerificationResult>,
-    onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit
+    onAiCheckProof: (matchId: String, userId: String, screenshot: String, rank: String, kills: String, mode: String) -> Unit,
+    onCopy: (text: String, label: String) -> Unit
 ) {
     var status by remember(match.status) { mutableStateOf(match.status) }
     var roomId by remember(match.roomId) { mutableStateOf(match.roomId) }
@@ -1828,8 +1946,28 @@ private fun AdminMatchRow(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                if (match.joinedUserIds.isNotEmpty()) {
+                    SmallActionButton(
+                        text = "Copy Roster (${match.joinedUserIds.size})",
+                        bg = Surface800,
+                        fg = Zinc300
+                    ) {
+                        val rosterSummary = match.joinedUserIds.mapIndexed { idx, uid ->
+                            val u = db.users.find { it.id == uid }
+                            val team = match.joinedTeams[uid]
+                            val label = team?.teamName?.ifBlank { u?.ign } ?: (u?.ign ?: "Player")
+                            val players = team?.players?.filter { it.isNotBlank() }?.joinToString(", ")
+                                ?: u?.ign.orEmpty()
+                            "Slot #${idx + 1} ($label): $players"
+                        }.joinToString("\n")
+                        onCopy(rosterSummary, "Lobby Roster")
+                    }
+                } else {
+                    Box(modifier = Modifier.size(1.dp))
+                }
                 Button(
                     onClick = { onUpdate(match.id, status, roomId, roomPass) },
                     colors = primaryBrandButtonColors(),

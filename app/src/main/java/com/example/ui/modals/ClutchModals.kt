@@ -1351,8 +1351,24 @@ private fun ProPerk(text: String) {
 @Composable
 fun NotificationsModal(
     notifications: List<AppNotification>,
+    matches: List<MatchItem> = emptyList(),
     onClose: () -> Unit
 ) {
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1000L)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+
+    val activeMatches = remember(matches) {
+        matches.filter {
+            it.status.equals("UPCOMING", ignoreCase = true) ||
+                it.status.equals("LIVE", ignoreCase = true)
+        }
+    }
+
     Dialog(onDismissRequest = onClose) {
         Surface(
             color = Surface850,
@@ -1363,7 +1379,7 @@ fun NotificationsModal(
             Column(
                 modifier = Modifier
                     .padding(20.dp)
-                    .heightIn(max = 460.dp),
+                    .heightIn(max = 500.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
@@ -1386,7 +1402,7 @@ fun NotificationsModal(
                     }
                 }
 
-                if (notifications.isEmpty()) {
+                if (notifications.isEmpty() && activeMatches.isEmpty()) {
                     Text(
                         "No notifications yet.",
                         style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400),
@@ -1400,6 +1416,66 @@ fun NotificationsModal(
                         modifier = Modifier.verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (activeMatches.isNotEmpty()) {
+                            Text(
+                                text = "MATCH SCHEDULE & LIVE COUNTDOWN",
+                                style = MaterialTheme.typography.labelSmall.copy(color = BrandOrange)
+                            )
+                            activeMatches.forEach { m ->
+                                val startMs = com.example.utils.MatchTimeHelper.parseMatchStartMillis(m.dateTime, nowMs)
+                                val countdown = com.example.utils.MatchTimeHelper.formatCountdown(startMs, nowMs)
+                                val isLive = m.status.equals("LIVE", ignoreCase = true)
+                                Surface(
+                                    color = if (isLive) Red600.copy(alpha = 0.14f) else BrandOrangeDim,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isLive) Red500.copy(alpha = 0.5f) else BrandOrange.copy(alpha = 0.45f)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = m.title,
+                                                style = MaterialTheme.typography.titleSmall.copy(color = Color.White),
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = when {
+                                                    isLive -> "LIVE NOW"
+                                                    countdown != null -> "⏱ $countdown"
+                                                    else -> "UPCOMING"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    color = if (isLive) Red400 else Amber300,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            )
+                                        }
+                                        Text(
+                                            text = "${m.mode} • ${m.map} • ${m.prizeUC} UC • ${m.dateTime}",
+                                            style = MaterialTheme.typography.bodySmall.copy(color = Zinc300)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (notifications.isNotEmpty()) {
+                            Text(
+                                text = "ACCOUNT & REWARD ALERTS",
+                                style = MaterialTheme.typography.labelSmall.copy(color = Zinc400),
+                                modifier = Modifier.padding(top = if (activeMatches.isNotEmpty()) 4.dp else 0.dp)
+                            )
+                        }
                         notifications.forEach { n ->
                             Surface(
                                 color = Surface900,

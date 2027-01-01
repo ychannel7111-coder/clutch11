@@ -1,6 +1,7 @@
 package com.example.utils
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,7 +18,7 @@ import com.example.R
 object MatchNotificationHelper {
     private const val CHANNEL_ID = "clutch11_alerts"
     private const val CHANNEL_NAME = "Match & Room Alerts"
-    private const val CHANNEL_DESC = "Notifications when joined BGMI matches go live or rewards update."
+    private const val CHANNEL_DESC = "Notifications when new BGMI matches go live, countdown reminders, or rewards update."
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -50,6 +51,16 @@ object MatchNotificationHelper {
     }
 
     fun showAlert(context: Context, notificationId: Int, title: String, message: String) {
+        showCountdownAlert(context, notificationId, title, message, null)
+    }
+
+    fun showCountdownAlert(
+        context: Context,
+        notificationId: Int,
+        title: String,
+        message: String,
+        targetStartMillis: Long?
+    ) {
         if (!hasNotificationPermission(context)) return
         ensureChannel(context)
 
@@ -60,7 +71,7 @@ object MatchNotificationHelper {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
         val pendingIntent = PendingIntent.getActivity(context, notificationId, intent, pendingFlags)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText(message)
@@ -68,12 +79,54 @@ object MatchNotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .build()
+
+        if (targetStartMillis != null && targetStartMillis > System.currentTimeMillis()) {
+            builder
+                .setWhen(targetStartMillis)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        }
 
         try {
-            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         } catch (_: SecurityException) {
             // Permission may have been revoked between check and notify.
+        }
+    }
+
+    fun scheduleCountdownAlarms(
+        context: Context,
+        matchId: String,
+        matchTitle: String,
+        matchMap: String,
+        targetStartMillis: Long
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val now = System.currentTimeMillis()
+        if (targetStartMillis <= now) return
+
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+
+        listOf(20, 15).forEach { milestoneMin ->
+            val triggerAt = targetStartMillis - milestoneMin * 60_000L
+            if (triggerAt > now + 5_000L) {
+                val alarmIntent = Intent(context, MatchCountdownReceiver::class.java).apply {
+                    putExtra(MatchCountdownReceiver.EXTRA_MATCH_ID, matchId)
+                    putExtra(MatchCountdownReceiver.EXTRA_MATCH_TITLE, matchTitle)
+                    putExtra(MatchCountdownReceiver.EXTRA_MATCH_MAP, matchMap)
+                    putExtra(MatchCountdownReceiver.EXTRA_START_MILLIS, targetStartMillis)
+                    putExtra(MatchCountdownReceiver.EXTRA_MILESTONE_MIN, milestoneMin)
+                }
+                val reqCode = ("alarm_${milestoneMin}_$matchId").hashCode()
+                val pi = PendingIntent.getBroadcast(context, reqCode, alarmIntent, flags)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                } else {
+                    alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                }
+            }
         }
     }
 
@@ -95,3 +148,4 @@ object MatchNotificationHelper {
         )
     }
 }
+

@@ -43,6 +43,9 @@
                     android:pathPrefix="/callback" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name="com.example.utils.MatchCountdownReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

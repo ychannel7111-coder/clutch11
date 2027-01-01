@@ -383,6 +383,8 @@ private fun Clutch11App(
 
                                 AppTab.LEADERBOARD -> LeaderboardScreen(
                                     users = state.db.users,
+                                    matches = state.db.matches,
+                                    rewardRequests = state.db.rewardRequests,
                                     currentUserId = state.currentUser.id,
                                     sortBy = state.leaderboardSort,
                                     onSortByChange = viewModel::setLeaderboardSort,
@@ -586,6 +588,7 @@ private fun Clutch11App(
             if (state.notifModalOpen) {
                 NotificationsModal(
                     notifications = state.db.notifications,
+                    matches = state.db.matches,
                     onClose = viewModel::closeNotifications
                 )
             }

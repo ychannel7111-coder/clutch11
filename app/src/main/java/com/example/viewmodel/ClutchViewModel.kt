@@ -28,6 +28,7 @@ import com.example.data.getTodayIST
 import com.example.util.ImageUtils
 import com.example.utils.AntiCheatHelper
 import com.example.utils.MatchNotificationHelper
+import com.example.utils.MatchTimeHelper
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -198,25 +199,46 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 seenAlertIds = sessionStore.loadSeenAlertIds().toMutableSet()
                 // Seed existing alerts silently on initial open so login never spams old notifications.
                 db.notifications.forEach { seenAlertIds.add("n_${it.id}") }
-                db.matches.filter {
-                    it.status.equals("LIVE", ignoreCase = true) && it.joinedUserIds.contains(db.currentUserId)
-                }.forEach { seenAlertIds.add("live_${it.id}") }
+                db.matches.forEach { m ->
+                    if (m.status.equals("UPCOMING", ignoreCase = true) || m.status.equals("LIVE", ignoreCase = true)) {
+                        seenAlertIds.add("new_match_${m.id}")
+                    }
+                    if (m.status.equals("LIVE", ignoreCase = true) && m.joinedUserIds.contains(db.currentUserId)) {
+                        seenAlertIds.add("live_${m.id}")
+                    }
+                }
                 sessionStore.saveSeenAlertIds(seenAlertIds)
                 alertsSeeded = true
             } else {
                 var changed = false
-                db.matches.filter {
-                    it.status.equals("LIVE", ignoreCase = true) && it.joinedUserIds.contains(db.currentUserId)
-                }.forEach { match ->
-                    val key = "live_${match.id}"
-                    if (seenAlertIds.add(key)) {
-                        changed = true
-                        MatchNotificationHelper.showAlert(
-                            appCtx,
-                            key.hashCode(),
-                            "${match.title} is LIVE!",
-                            if (match.roomId.isNotBlank()) "Room ID: ${match.roomId} • Open Clutch11 to join!" else "Open Clutch11 to check Room ID & Password."
-                        )
+                db.matches.forEach { match ->
+                    if (match.status.equals("UPCOMING", ignoreCase = true) || match.status.equals("LIVE", ignoreCase = true)) {
+                        val newKey = "new_match_${match.id}"
+                        if (seenAlertIds.add(newKey)) {
+                            changed = true
+                            val startMs = MatchTimeHelper.parseMatchStartMillis(match.dateTime)
+                            val remMin = MatchTimeHelper.minutesUntil(startMs)
+                            val extraTime = if (remMin != null && remMin in 1..180) " • Starts in ${remMin}m!" else ""
+                            MatchNotificationHelper.showCountdownAlert(
+                                context = appCtx,
+                                notificationId = newKey.hashCode(),
+                                title = "New BGMI Match: ${match.title}",
+                                message = "${match.mode} • ${match.map} • ${match.prizeUC} UC Prize • ${match.dateTime}$extraTime",
+                                targetStartMillis = startMs
+                            )
+                        }
+                    }
+                    if (match.status.equals("LIVE", ignoreCase = true) && match.joinedUserIds.contains(db.currentUserId)) {
+                        val key = "live_${match.id}"
+                        if (seenAlertIds.add(key)) {
+                            changed = true
+                            MatchNotificationHelper.showAlert(
+                                appCtx,
+                                key.hashCode(),
+                                "${match.title} is LIVE!",
+                                if (match.roomId.isNotBlank()) "Room ID: ${match.roomId} • Open Clutch11 to join!" else "Open Clutch11 to check Room ID & Password."
+                            )
+                        }
                     }
                 }
                 db.notifications.forEach { notif ->
@@ -234,6 +256,55 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 if (changed) {
                     sessionStore.saveSeenAlertIds(seenAlertIds)
                 }
+            }
+
+            // Always schedule background 20m/15m alarms and fire active countdown alert if within window
+            var countdownChanged = false
+            val nowMs = System.currentTimeMillis()
+            db.matches.filter { it.status.equals("UPCOMING", ignoreCase = true) }.forEach { match ->
+                val startMs = MatchTimeHelper.parseMatchStartMillis(match.dateTime, nowMs)
+                if (startMs != null && startMs > nowMs) {
+                    MatchNotificationHelper.scheduleCountdownAlarms(
+                        context = appCtx,
+                        matchId = match.id,
+                        matchTitle = match.title,
+                        matchMap = match.map,
+                        targetStartMillis = startMs
+                    )
+                    val remMin = MatchTimeHelper.minutesUntil(startMs, nowMs)
+                    if (remMin != null && remMin in 16..20) {
+                        val cd20Key = "cd20_${match.id}"
+                        if (seenAlertIds.add(cd20Key)) {
+                            countdownChanged = true
+                            MatchNotificationHelper.showCountdownAlert(
+                                context = appCtx,
+                                notificationId = cd20Key.hashCode(),
+                                title = "⏱ $remMin min baki hai • ${match.title}",
+                                message = "Match $remMin minute mein chalu hone wala hai (${match.map}). Ready ho jao!",
+                                targetStartMillis = startMs
+                            )
+                        }
+                    } else if (remMin != null && remMin in 1..15) {
+                        val cd15Key = "cd15_${match.id}"
+                        if (seenAlertIds.add(cd15Key)) {
+                            countdownChanged = true
+                            MatchNotificationHelper.showCountdownAlert(
+                                context = appCtx,
+                                notificationId = cd15Key.hashCode(),
+                                title = "🔥 Sirf $remMin min baki hai • ${match.title}",
+                                message = if (match.roomId.isNotBlank()) {
+                                    "Room ID: ${match.roomId} • Open Clutch11 to join fast!"
+                                } else {
+                                    "Match $remMin minute mein chalu hoga! Room ID & Password ke liye Clutch11 kholein."
+                                },
+                                targetStartMillis = startMs
+                            )
+                        }
+                    }
+                }
+            }
+            if (countdownChanged) {
+                sessionStore.saveSeenAlertIds(seenAlertIds)
             }
 
             _uiState.update { state ->

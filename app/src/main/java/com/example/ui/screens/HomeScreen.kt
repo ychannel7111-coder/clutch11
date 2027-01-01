@@ -43,6 +43,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +58,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import com.example.utils.BgmiLauncher
+import com.example.utils.MatchTimeHelper
+import kotlinx.coroutines.delay
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -768,9 +775,32 @@ private fun MatchCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                val targetStartMillis = remember(match.dateTime, match.status) {
+                    if (!isLive && match.status.equals("UPCOMING", ignoreCase = true)) {
+                        MatchTimeHelper.parseMatchStartMillis(match.dateTime)
+                    } else null
+                }
+                var nowMs by remember(targetStartMillis) { mutableLongStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(targetStartMillis) {
+                    if (targetStartMillis != null) {
+                        while (true) {
+                            nowMs = System.currentTimeMillis()
+                            if (targetStartMillis - nowMs <= -120_000L) break
+                            delay(1000L)
+                        }
+                    }
+                }
+                val countdownLabel = remember(targetStartMillis, nowMs) {
+                    val target = targetStartMillis ?: return@remember null
+                    val diff = target - nowMs
+                    if (diff > 6 * 60 * 60 * 1000L) null
+                    else MatchTimeHelper.formatCountdown(target, nowMs)
+                }
+
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -795,6 +825,22 @@ private fun MatchCard(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(match.dateTime, style = MaterialTheme.typography.bodyMedium.copy(color = Zinc400))
+                    }
+                    if (!countdownLabel.isNullOrBlank()) {
+                        Surface(
+                            color = Amber400.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, Amber400.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                text = "⏱ $countdownLabel",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = Amber300,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
                 if (match.rules.isNotBlank()) {
