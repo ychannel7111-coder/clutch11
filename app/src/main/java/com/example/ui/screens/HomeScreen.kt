@@ -73,6 +73,7 @@ import com.example.data.EconomyConfig
 import com.example.data.MatchItem
 import com.example.data.UserProfile
 import com.example.data.getTodayIST
+import com.example.ui.components.ClutchSkeletonCard
 import com.example.ui.components.CoinIcon
 import com.example.ui.components.PulsingDot
 import com.example.ui.components.StatusPill
@@ -110,6 +111,7 @@ fun HomeScreen(
     hasClaimedToday: Boolean,
     checkInStreak: Int = 0,
     proMembersCount: Int = 0,
+    isLoading: Boolean = false,
     onModeFilterChange: (String) -> Unit,
     onDailyCheckIn: () -> Unit,
     onWatchAd: () -> Unit,
@@ -747,18 +749,24 @@ fun HomeScreen(
         }
 
         if (matches.isEmpty()) {
-            item {
-                Surface(
-                    color = Surface850,
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, Zinc800),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "No matches found for this mode yet.",
-                        style = MaterialTheme.typography.bodyLarge.copy(color = Zinc400),
-                        modifier = Modifier.padding(32.dp)
-                    )
+            if (isLoading) {
+                items(2) {
+                    ClutchSkeletonCard()
+                }
+            } else {
+                item {
+                    Surface(
+                        color = Surface850,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, Zinc800),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "No matches found for this mode yet.",
+                            style = MaterialTheme.typography.bodyLarge.copy(color = Zinc400),
+                            modifier = Modifier.padding(32.dp)
+                        )
+                    }
                 }
             }
         } else {

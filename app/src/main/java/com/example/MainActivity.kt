@@ -331,6 +331,7 @@ private fun Clutch11App(
                                     hasClaimedToday = state.hasClaimedToday,
                                     checkInStreak = state.checkInStreak,
                                     proMembersCount = state.db.users.count { it.isPro },
+                                    isLoading = state.isRefreshing,
                                     onModeFilterChange = viewModel::setModeFilter,
                                     onDailyCheckIn = viewModel::claimDailyCheckIn,
                                     onWatchAd = ::triggerWatchAd,

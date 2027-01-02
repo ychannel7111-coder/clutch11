@@ -39,11 +39,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -657,12 +659,17 @@ fun EsportsProSensiSection(
     onCopy: (String, String) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var debouncedQuery by remember { mutableStateOf("") }
+    LaunchedEffect(searchQuery) {
+        delay(250L)
+        debouncedQuery = searchQuery
+    }
     var filterIdx by remember { mutableIntStateOf(0) } // 0=All, 1=4-Finger, 2=5-Finger, 3=2-Finger
     var expandedIgn by remember { mutableStateOf<String?>(ESPORTS_PRO_PROFILES.first().ign) }
 
     val filters = listOf("All", "4-Finger", "5-Finger", "2-Finger")
-    val filtered = remember(searchQuery, filterIdx) {
-        val q = searchQuery.trim().lowercase()
+    val filtered = remember(debouncedQuery, filterIdx) {
+        val q = debouncedQuery.trim().lowercase()
         ESPORTS_PRO_PROFILES.filter { pro ->
             val matchFilter = filterIdx == 0 || pro.clawType == filters[filterIdx]
             val matchQuery = q.isEmpty() ||

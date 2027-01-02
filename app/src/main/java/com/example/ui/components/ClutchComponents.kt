@@ -696,3 +696,64 @@ fun statusColorTriple(status: String): Triple<Color, Color, Color> = when (statu
 }
 
 fun compactButtonPadding() = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+
+@Composable
+fun ClutchSkeletonCard(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "skeleton_alpha"
+    )
+    val barColor = Zinc700.copy(alpha = alpha * 0.55f)
+    Surface(
+        color = Surface850,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Zinc800),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(160.dp)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(barColor)
+                )
+                Box(
+                    modifier = Modifier
+                        .width(56.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(BrandOrange.copy(alpha = alpha * 0.28f))
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.7f)
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(barColor)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(barColor)
+            )
+        }
+    }
+}

@@ -39,10 +39,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -125,6 +127,11 @@ fun AdminScreen(
     var adminTab by remember { mutableStateOf("profit") }
     var payPendingOnly by remember { mutableStateOf(true) }
     var userSearchQuery by remember { mutableStateOf("") }
+    var debouncedUserQuery by remember { mutableStateOf("") }
+    LaunchedEffect(userSearchQuery) {
+        kotlinx.coroutines.delay(250L)
+        debouncedUserQuery = userSearchQuery
+    }
     var sponsorInput by remember(db.economy.sponsorMonthlyINR) {
         mutableStateOf(db.economy.sponsorMonthlyINR.toString())
     }
@@ -1581,7 +1588,7 @@ fun AdminScreen(
             }
 
             "users" -> {
-                val query = userSearchQuery.trim()
+                val query = debouncedUserQuery.trim()
                 val filteredUsers = if (query.isBlank()) {
                     db.users
                 } else {

@@ -150,6 +150,20 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     private var alertsSeeded: Boolean = false
     private var autoMatchRunning: Boolean = false
     private var lastAutoAttemptDate: String = ""
+    private val refreshInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var syncErrorCount: Int = 0
+    private val activeActionLocks: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
+
+    private fun launchLocked(key: String, block: suspend () -> Unit) {
+        if (!activeActionLocks.add(key)) return
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                activeActionLocks.remove(key)
+            }
+        }
+    }
 
     init {
         restoreSession()
@@ -180,7 +194,13 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         syncJob?.cancel()
         syncJob = viewModelScope.launch {
             while (true) {
-                delay(20_000L)
+                val intervalMs = when {
+                    syncErrorCount <= 0 -> 45_000L
+                    syncErrorCount == 1 -> 60_000L
+                    syncErrorCount == 2 -> 90_000L
+                    else -> 120_000L
+                }
+                delay(intervalMs)
                 val s = _uiState.value.session ?: break
                 refreshCloudData(s, silent = true)
             }
@@ -201,8 +221,14 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         initial: Boolean = false,
         silent: Boolean = false
     ) {
-        val result = repo.fetchAllData(session)
+        if (!refreshInFlight.compareAndSet(false, true)) return
+        val result = try {
+            repo.fetchAllData(session)
+        } finally {
+            refreshInFlight.set(false)
+        }
         result.onSuccess { db ->
+            syncErrorCount = 0
             val appCtx = getApplication<Application>().applicationContext
             if (!alertsSeeded) {
                 seenAlertIds = sessionStore.loadSeenAlertIds().toMutableSet()
@@ -356,6 +382,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }.onFailure { err ->
+            syncErrorCount = (syncErrorCount + 1).coerceAtMost(5)
             if (initial) {
                 _uiState.update { it.copy(isConnecting = false) }
             }
@@ -928,11 +955,11 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
 
     fun claimDailyCheckIn() {
         val s = _uiState.value.session ?: return
-        viewModelScope.launch {
+        launchLocked("daily_checkin") {
             val res = repo.callRpc(s.accessToken, "claim_daily_checkin")
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Already claimed today" }, ToastType.INFO)
-                return@launch
+                return@launchLocked
             }
             val today = getTodayIST()
             val yest = getYesterdayIST()
@@ -990,11 +1017,11 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
 
     fun claimAdRewardFromSdk() {
         val s = _uiState.value.session ?: return
-        viewModelScope.launch {
+        launchLocked("ad_reward") {
             val res = repo.callRpc(s.accessToken, "claim_ad_reward")
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Limit reached" }, ToastType.INFO)
-                return@launch
+                return@launchLocked
             }
             refreshCloudData(s)
             showToast("+25 Coins credited!")
@@ -1003,12 +1030,12 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
 
     fun claimWelcomeReferral(code: String, onSuccess: () -> Unit) {
         val s = _uiState.value.session ?: return
-        viewModelScope.launch {
+        launchLocked("welcome_referral") {
             val params = JSONObject().put("p_code", code.trim().uppercase(Locale.US))
             val res = repo.callRpc(s.accessToken, "apply_referral_code", params)
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Invalid code" }, ToastType.ERROR)
-                return@launch
+                return@launchLocked
             }
             refreshCloudData(s)
             showToast("+50 Welcome Coins credited!")
@@ -1157,7 +1184,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         openJoinModal(null)
-        viewModelScope.launch {
+        launchLocked("join_match_${match.id}") {
             val netTag = AntiCheatHelper.fetchAnonymizedNetworkTag(match.id)
             if (netTag.isNotBlank() && state.db.economy.antiCollusionStrict) {
                 val sameNetUid = AntiCheatHelper.findSameNetworkUser(latestMatch, state.currentUser.id, netTag)
@@ -1166,7 +1193,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                         "Anti-Teaming: Another squad is already joined from this same Wi-Fi/Hotspot!",
                         ToastType.ERROR
                     )
-                    return@launch
+                    return@launchLocked
                 }
             }
             val cleanBaseTeam = teamName.trim().uppercase(Locale.US).ifBlank { state.currentUser.ign }
@@ -1179,7 +1206,7 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             val res = repo.callRpc(s.accessToken, "join_match", params)
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Join failed" }, ToastType.ERROR)
-                return@launch
+                return@launchLocked
             }
             refreshCloudData(s)
             showToast("Joined ${match.title}! -${match.entryCost} Coins")
@@ -1304,14 +1331,14 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val s = _uiState.value.session ?: return
-        viewModelScope.launch {
+        launchLocked("redeem_uc_${pack.id}") {
             val params = JSONObject()
                 .put("p_pack_id", pack.id)
                 .put("p_player_id", cleanId)
             val res = repo.callRpc(s.accessToken, "redeem_uc_pack", params)
             if (!res.ok) {
                 showToast(res.message.ifBlank { "Redemption failed." }, ToastType.ERROR)
-                return@launch
+                return@launchLocked
             }
             refreshCloudData(s)
             showToast("${pack.ucAmount} UC request submitted!")

@@ -38,6 +38,8 @@ class SupabaseRepository {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .writeTimeout(25, TimeUnit.SECONDS)
+        .callTimeout(30, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     val isConfigured: Boolean
@@ -276,16 +278,16 @@ class SupabaseRepository {
             val uid = session.userId
 
             val cfgDef = async { getArray("app_config?select=*&key=eq.economy", token) }
-            val banDef = async { getArray("banned_player_ids?select=player_id", token) }
-            val profDef = async { getArray("profiles?select=*&order=wins.desc", token) }
-            val matchDef = async { getArray("matches?select=*&order=created_at.desc", token) }
-            val entryDef = async { getArray("match_entries?select=*", token) }
-            val roomDef = async { getArray("match_rooms?select=*", token) }
-            val packDef = async { getArray("uc_packs?select=*&order=uc_amount.asc", token) }
-            val rewDef = async { getArray("reward_requests?select=*&order=created_at.desc", token) }
-            val proDef = async { getArray("pro_requests?select=*&order=created_at.desc", token) }
-            val repDef = async { getArray("hacker_reports?select=*&order=created_at.desc", token) }
-            val txDef = async { getArray("transactions?select=*&user_id=eq.$uid&order=created_at.desc", token) }
+            val banDef = async { getArray("banned_player_ids?select=player_id&limit=500", token) }
+            val profDef = async { getArray("profiles?select=*&order=wins.desc&limit=250", token) }
+            val matchDef = async { getArray("matches?select=*&order=created_at.desc&limit=60", token) }
+            val entryDef = async { getArray("match_entries?select=*&limit=500", token) }
+            val roomDef = async { getArray("match_rooms?select=*&limit=60", token) }
+            val packDef = async { getArray("uc_packs?select=*&order=uc_amount.asc&limit=30", token) }
+            val rewDef = async { getArray("reward_requests?select=*&order=created_at.desc&limit=100", token) }
+            val proDef = async { getArray("pro_requests?select=*&order=created_at.desc&limit=100", token) }
+            val repDef = async { getArray("hacker_reports?select=*&order=created_at.desc&limit=100", token) }
+            val txDef = async { getArray("transactions?select=*&user_id=eq.$uid&order=created_at.desc&limit=50", token) }
             val notifDef = async { getArray("notifications?select=*&order=created_at.desc&limit=20", token) }
 
             val cfgArr = cfgDef.await()
@@ -389,11 +391,14 @@ class SupabaseRepository {
             }
 
             val users = buildList {
+                var hasSelf = false
                 for (i in 0 until profArr.length()) {
                     val u = profArr.optJSONObject(i) ?: continue
+                    val uId = u.optString("id", "")
+                    if (uId == uid) hasSelf = true
                     add(
                         UserProfile(
-                            id = u.optString("id", ""),
+                            id = uId,
                             ign = u.optString("ign", "PLAYER"),
                             playerId = if (u.isNull("player_id")) "" else u.optString("player_id", ""),
                             coins = u.optInt("coins", 0),
@@ -411,6 +416,32 @@ class SupabaseRepository {
                             lastAdDate = if (u.isNull("last_ad_date")) null else u.optString("last_ad_date", "")
                         )
                     )
+                }
+                if (!hasSelf && uid.isNotBlank()) {
+                    val selfArr = getArray("profiles?select=*&id=eq.$uid&limit=1", token)
+                    val u = selfArr.optJSONObject(0)
+                    if (u != null) {
+                        add(
+                            UserProfile(
+                                id = u.optString("id", ""),
+                                ign = u.optString("ign", "PLAYER"),
+                                playerId = if (u.isNull("player_id")) "" else u.optString("player_id", ""),
+                                coins = u.optInt("coins", 0),
+                                wins = u.optInt("wins", 0),
+                                matchesPlayed = u.optInt("matches_played", 0),
+                                totalCoinsEarned = u.optInt("total_coins_earned", 0),
+                                lastCheckInDate = if (u.isNull("last_checkin_date")) null else u.optString("last_checkin_date", ""),
+                                isPro = u.optBoolean("is_pro", false),
+                                isBanned = u.optBoolean("is_banned", false),
+                                role = u.optString("role", "player"),
+                                referralCode = u.optString("referral_code", "CLUTCH11"),
+                                referralsCount = u.optInt("referrals_count", 0),
+                                claimedWelcomeRef = u.optBoolean("claimed_welcome_ref", false),
+                                adsWatchedToday = u.optInt("ads_watched_today", 0),
+                                lastAdDate = if (u.isNull("last_ad_date")) null else u.optString("last_ad_date", "")
+                            )
+                        )
+                    }
                 }
             }
 
