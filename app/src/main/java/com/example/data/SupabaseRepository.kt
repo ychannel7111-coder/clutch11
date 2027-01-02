@@ -35,6 +35,7 @@ class SupabaseRepository {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     private val client = OkHttpClient.Builder()
+        .connectionPool(okhttp3.ConnectionPool(8, 5, TimeUnit.MINUTES))
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .writeTimeout(25, TimeUnit.SECONDS)
@@ -272,7 +273,10 @@ class SupabaseRepository {
         const val OAUTH_REDIRECT_URI = "clutch11://auth/callback"
     }
 
-    suspend fun fetchAllData(session: AuthSession): Result<ClutchDb> = coroutineScope {
+    suspend fun fetchAllData(
+        session: AuthSession,
+        fetchAdminQueues: Boolean = true
+    ): Result<ClutchDb> = coroutineScope {
         try {
             val token = session.accessToken
             val uid = session.userId
@@ -284,9 +288,24 @@ class SupabaseRepository {
             val entryDef = async { getArray("match_entries?select=*&limit=500", token) }
             val roomDef = async { getArray("match_rooms?select=*&limit=60", token) }
             val packDef = async { getArray("uc_packs?select=*&order=uc_amount.asc&limit=30", token) }
-            val rewDef = async { getArray("reward_requests?select=*&order=created_at.desc&limit=100", token) }
-            val proDef = async { getArray("pro_requests?select=*&order=created_at.desc&limit=100", token) }
-            val repDef = async { getArray("hacker_reports?select=*&order=created_at.desc&limit=100", token) }
+            val rewDef = async {
+                val limit = if (fetchAdminQueues) 100 else 60
+                getArray("reward_requests?select=*&order=created_at.desc&limit=$limit", token)
+            }
+            val proDef = async {
+                if (fetchAdminQueues) {
+                    getArray("pro_requests?select=*&order=created_at.desc&limit=100", token)
+                } else {
+                    getArray("pro_requests?select=*&user_id=eq.$uid&order=created_at.desc&limit=20", token)
+                }
+            }
+            val repDef = async {
+                if (fetchAdminQueues) {
+                    getArray("hacker_reports?select=*&order=created_at.desc&limit=100", token)
+                } else {
+                    JSONArray()
+                }
+            }
             val txDef = async { getArray("transactions?select=*&user_id=eq.$uid&order=created_at.desc&limit=50", token) }
             val notifDef = async { getArray("notifications?select=*&order=created_at.desc&limit=20", token) }
 

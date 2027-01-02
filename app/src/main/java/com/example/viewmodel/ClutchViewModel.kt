@@ -152,6 +152,9 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
     private var lastAutoAttemptDate: String = ""
     private val refreshInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private var syncErrorCount: Int = 0
+    @Volatile private var appInForeground: Boolean = true
+    private var lastSyncAtMs: Long = 0L
+    private var knownRole: String? = null
     private val activeActionLocks: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
 
     private fun launchLocked(key: String, block: suspend () -> Unit) {
@@ -201,8 +204,20 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
                     else -> 120_000L
                 }
                 delay(intervalMs)
+                if (!appInForeground) continue
                 val s = _uiState.value.session ?: break
                 refreshCloudData(s, silent = true)
+            }
+        }
+    }
+
+    fun setAppForeground(inForeground: Boolean) {
+        val wasForeground = appInForeground
+        appInForeground = inForeground
+        if (inForeground && !wasForeground) {
+            val s = _uiState.value.session ?: return
+            if (System.currentTimeMillis() - lastSyncAtMs > 30_000L) {
+                viewModelScope.launch { refreshCloudData(s, silent = true) }
             }
         }
     }
@@ -222,13 +237,16 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
         silent: Boolean = false
     ) {
         if (!refreshInFlight.compareAndSet(false, true)) return
+        val shouldFetchAdminQueues = initial || knownRole == null || knownRole == "admin"
         val result = try {
-            repo.fetchAllData(session)
+            repo.fetchAllData(session, fetchAdminQueues = shouldFetchAdminQueues)
         } finally {
             refreshInFlight.set(false)
         }
         result.onSuccess { db ->
             syncErrorCount = 0
+            lastSyncAtMs = System.currentTimeMillis()
+            db.users.find { it.id == db.currentUserId }?.let { knownRole = it.role }
             val appCtx = getApplication<Application>().applicationContext
             if (!alertsSeeded) {
                 seenAlertIds = sessionStore.loadSeenAlertIds().toMutableSet()
@@ -620,6 +638,9 @@ class ClutchViewModel(application: Application) : AndroidViewModel(application) 
 
     fun logout() {
         syncJob?.cancel()
+        knownRole = null
+        lastSyncAtMs = 0L
+        syncErrorCount = 0
         viewModelScope.launch {
             val token = _uiState.value.session?.accessToken
             if (!token.isNullOrBlank()) repo.signOut(token)
